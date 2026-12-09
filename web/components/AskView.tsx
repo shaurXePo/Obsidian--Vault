@@ -17,6 +17,8 @@ interface Exchange {
   notices: string[];
   error?: string;
   pending: boolean;
+  model?: string;
+  effort?: Effort;
 }
 
 const SUGGESTIONS = [
@@ -28,12 +30,13 @@ const SUGGESTIONS = [
 
 export function AskView() {
   const { ask: provider, models: serverModels } = useNotes();
-  const models = useAvailableModels(serverModels);
-  const [picked, setModel] = useState("");
-  const model = models.some((m) => m.id === picked) ? picked : models[0]?.id ?? "";
-  const [effort, setEffort] = useState<Effort>("medium");
-  const modelLabel = models.find((m) => m.id === model)?.label ?? provider ?? "The AI";
   const params = useSearchParams();
+  const models = useAvailableModels(serverModels);
+  const [picked, setModel] = useState(() => params.get("model") ?? "");
+  const model = models.some((m) => m.id === picked) ? picked : models[0]?.id ?? "";
+  const [effort, setEffort] = useState<Effort>(() => { const e = params.get("effort"); return e === "low" || e === "high" || e === "extra" ? e : "medium"; });
+  const modelLabel = models.find((m) => m.id === model)?.label ?? provider ?? "The AI";
+  
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [input, setInput] = useState("");
   const abort = useRef<AbortController | null>(null);
@@ -53,7 +56,7 @@ export function AskView() {
         { role: "assistant" as const, content: e.answer },
       ]);
     const index = exchanges.length;
-    setExchanges((all) => [...all, { question, answer: "", sources: [], notices: [], pending: true }]);
+    setExchanges((all) => [...all, { question, answer: "", sources: [], notices: [], pending: true, model, effort }]);
     setInput("");
     const controller = new AbortController();
     abort.current = controller;
@@ -134,6 +137,11 @@ export function AskView() {
         {exchanges.map((e, i) => (
           <div key={i} className="exchange">
             <div className="question">{e.question}</div>
+            {e.model && (
+              <div className="meta">
+                {models.find((m) => m.id === e.model)?.label ?? e.model} · {e.effort} effort
+              </div>
+            )}
             {!!e.sources.length && (
               <details className="sources">
                 <summary>Read {e.sources.length} notes</summary>
@@ -162,11 +170,8 @@ export function AskView() {
         ))}
         <div ref={bottom} />
       </div>
-      <div className="ask-controls">
-        <ModelPicker models={models} model={model} effort={effort} onModel={setModel} onEffort={setEffort} disabled={busy} />
-      </div>
       <form
-        className="ask-input"
+        className="composer"
         onSubmit={(ev) => {
           ev.preventDefault();
           ask(input);
@@ -184,15 +189,18 @@ export function AskView() {
             }
           }}
         />
-        {busy ? (
-          <button type="button" onClick={() => abort.current?.abort()}>
-            Stop
-          </button>
-        ) : (
-          <button type="submit" disabled={!input.trim()}>
-            Ask
-          </button>
-        )}
+        <div className="composer-bar">
+          <ModelPicker models={models} model={model} effort={effort} onModel={setModel} onEffort={setEffort} disabled={busy} />
+          {busy ? (
+            <button type="button" className="btn" onClick={() => abort.current?.abort()}>
+              Stop
+            </button>
+          ) : (
+            <button type="submit" className="btn btn-primary" disabled={!input.trim()}>
+              Ask ↵
+            </button>
+          )}
+        </div>
       </form>
     </div>
   );

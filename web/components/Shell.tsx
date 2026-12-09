@@ -7,6 +7,8 @@ import { noteHref, tagHref } from "@/lib/links";
 import type { ModelOption, NoteRef } from "@/lib/types";
 import { NotesProvider } from "./NotesContext";
 import { Palette } from "./Palette";
+import { BrainBackground } from "./BrainBackground";
+import type { BrainNode } from "@/lib/brain3d";
 
 interface Folder {
   name: string;
@@ -87,12 +89,16 @@ export function Shell({
   tags,
   ask,
   models,
+  brainNodes,
+  brainEdges,
   children,
 }: {
   notes: NoteRef[];
   tags: [string, number][];
   ask: string | null;
   models: ModelOption[];
+  brainNodes: BrainNode[];
+  brainEdges: [string, string][];
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -127,6 +133,7 @@ export function Shell({
 
   return (
     <NotesProvider notes={notes} ask={ask} models={models}>
+      <BrainBackground nodes={brainNodes} edges={brainEdges} />
       <div className={`app ${sidebar ? "sidebar-open" : ""}`}>
         <nav className="ribbon">
           <button className="ribbon-btn mobile-only" onClick={() => setSidebar(!sidebar)} title="Files">
@@ -143,7 +150,7 @@ export function Shell({
         </nav>
         <aside className="sidebar">
           <div className="sidebar-header">
-            <span className="vault-name">ResearchMind</span>
+            <Link href="/" className="vault-name">ResearchMind</Link>
             <button className="quick" onClick={() => setPalette(true)}>
               Search… <kbd>Ctrl K</kbd>
             </button>

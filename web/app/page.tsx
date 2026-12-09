@@ -1,120 +1,113 @@
 import Link from "next/link";
-import { aiProvider } from "@/lib/ai";
+import { EngineCard } from "@/components/EngineCard";
+import { HomeAsk } from "@/components/HomeAsk";
 import { getBrain } from "@/lib/brain";
 import { missingHref, noteHref, tagHref } from "@/lib/links";
-
-const ago = (mtime: number) => {
-  const days = Math.floor((Date.now() / 1000 - mtime) / 86400);
-  return days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
-};
+import { paperPath } from "@/lib/paperNotes";
 
 export default async function Dashboard() {
   const brain = await getBrain();
+  const { counts, hubs, unwritten } = brain.overview;
   const title = (p: string) => brain.title(p);
-  const { counts, hubs, unwritten, orphans, clusters } = brain.overview;
-  const today = brain.timeline[0];
-  const ask = aiProvider();
+  const papers = brain.papers;
+  const empty = !brain.notes.length;
+  const concepts = brain.notesTagged("concept").length;
+  const pathOf = (p: (typeof papers)[number]) => brain.resolver.resolve(paperPath(p).replace(/\.md$/, "")) ?? paperPath(p);
   return (
-    <div className="view">
-      <div className="view-header">
-        <h1 className="view-title">ResearchMind</h1>
-        <span className="muted">Snapshot from {new Date(brain.generated).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</span>
-      </div>
+    <div className="home">
+      <section className="hero">
+        <div className="hero-copy">
+          <p className="kicker">
+            <b />
+            ResearchMind · knowledge graph + AI
+          </p>
+          <h1>Every paper you read, wired into one mind.</h1>
+          <p className="lede">
+            Upload a research paper and AI maps it into linked notes for its sections and key ideas, then joins them to everything you already
+            know. Explore the graph, or ask it anything.
+          </p>
+          <div className="cta">
+            <Link href="/papers" className="btn btn-primary">
+              Upload a paper
+            </Link>
+            <Link href={empty ? "/connect" : "/graph"} className="btn">
+              {empty ? "Connect your AI" : "Open the graph"}
+            </Link>
+          </div>
+        </div>
+        <div className="stage" id="brain-stage" aria-label="3D view of your knowledge graph">
+          <div className="legend-row">
+            <span><i style={{ background: "#fbbf77" }} />papers</span>
+            <span><i style={{ background: "#c4b5fd" }} />sections</span>
+            <span><i style={{ background: "#5eead4" }} />ideas</span>
+          </div>
+          <span className="stage-hint">drag to rotate</span>
+        </div>
+      </section>
 
-      <div className="stats">
-        <div><b>{counts.notes}</b> notes</div>
-        <div><b>{counts.links}</b> links</div>
-        <div><b>{counts.tags}</b> tags</div>
-        <div><b>{unwritten.length}</b> notes to write</div>
-        <div><b>{clusters}</b> {clusters === 1 ? "cluster" : "clusters"}</div>
-        <Link href="/papers"><b>{brain.papers.length}</b> {brain.papers.length === 1 ? "paper" : "papers"}</Link>
-      </div>
+      <HomeAsk empty={empty} />
 
-      {ask ? (
-        <form action="/ask" className="ask-bar">
-          <input name="q" placeholder={`Ask ${ask.label} about your notes…`} autoComplete="off" />
-          <button>Ask</button>
-        </form>
-      ) : (
-        <form action="/search" className="ask-bar">
-          <input name="q" placeholder="Search your notes…" autoComplete="off" />
-          <button>Search</button>
-        </form>
-      )}
+      <section className="kpis">
+        <div className="kpi"><b>{papers.length}</b><span>papers</span><em>mapped into the vault</em></div>
+        <div className="kpi"><b>{concepts}</b><span>concepts</span><em>shared across papers</em></div>
+        <div className="kpi"><b>{counts.notes}</b><span>notes</span><em>{counts.tags} tags</em></div>
+        <div className="kpi"><b>{counts.links}</b><span>links</span><em>{unwritten.length} to write</em></div>
+      </section>
 
-      <div className="cards">
-        <section className="card">
-          <h2>Recently edited</h2>
-          <ul>
-            {brain.recent(8).map((n) => (
-              <li key={n.path}>
-                <Link href={noteHref(n.path)} className="internal-link">{n.title}</Link>
-                <span className="muted"> · {ago(n.mtime)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="card">
-          <h2>Hubs</h2>
-          <ul>
-            {hubs.slice(0, 8).map(([path, degree]) => (
-              <li key={path}>
-                <Link href={noteHref(path)} className="internal-link">{title(path)}</Link>
-                <span className="muted"> · {degree} links</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="card">
-          <h2>Worth writing</h2>
-          {unwritten.length ? (
-            <ul>
-              {unwritten.slice(0, 10).map(([target, refs]) => (
-                <li key={target}>
-                  <Link href={missingHref(target)} className="internal-link is-unresolved">{target}</Link>
-                  <span className="muted"> · linked {refs}×</span>
+      <section className="grid">
+        <div className="card wide">
+          <h2>Recent papers <span className="count">{papers.length}</span></h2>
+          {papers.length ? (
+            <ul className="plain-list">
+              {papers.slice(0, 5).map((p) => (
+                <li key={p.id}>
+                  <Link href={noteHref(pathOf(p))} className="internal-link">{p.title}</Link>
+                  <div className="snippet">{p.tldr}</div>
+                  <div className="muted small">
+                    {[p.authors.slice(0, 2).join(", ") + (p.authors.length > 2 ? " et al." : ""), p.year, `${p.concepts.length} key ideas`].filter(Boolean).join(" · ")}
+                  </div>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="muted">Every link points to a note.</p>
+            <p className="empty">No papers yet. <Link href="/papers" className="internal-link">Upload your first →</Link></p>
           )}
-          {!!orphans.length && (
-            <p className="muted small">
-              Unlinked: {orphans.map((p, i) => (
-                <span key={p}>{i > 0 && ", "}<Link href={noteHref(p)}>{title(p)}</Link></span>
-              ))}
-            </p>
-          )}
-        </section>
-
-        <section className="card">
-          <h2>{today ? `Log · ${today.date}` : "Log"}</h2>
-          {today?.log.length ? (
-            <ul className="log">
-              {today.log.map((e, i) => (
-                <li key={i}><span className="time">{e.time ?? "—"}</span> {e.text}</li>
-              ))}
-            </ul>
+        </div>
+        <EngineCard />
+        <div className="card">
+          <h2>Most connected</h2>
+          {hubs.length ? (
+            <ul>{hubs.slice(0, 7).map(([p, d]) => <li key={p}><Link href={noteHref(p)} className="internal-link">{title(p)}</Link><span className="muted"> · {d}</span></li>)}</ul>
           ) : (
-            <p className="muted">
-              Nothing logged. Add lines with <code>researchmind log …</code> or ask Claude Code to log for you.
-            </p>
+            <p className="empty">Your most linked ideas will show here.</p>
           )}
-          <Link href="/timeline" className="small">Open timeline →</Link>
-        </section>
-
-        <section className="card wide">
-          <h2>Tags</h2>
-          <div className="tag-cloud">
-            {brain.tags.map(([tag, count]) => (
-              <Link key={tag} href={tagHref(tag)} className="tag">#{tag} <span className="muted">{count}</span></Link>
-            ))}
+        </div>
+        <div className="card">
+          <h2>Worth writing</h2>
+          {unwritten.length ? (
+            <ul>{unwritten.slice(0, 7).map(([t, r]) => <li key={t}><Link href={missingHref(t)} className="internal-link is-unresolved">{t}</Link><span className="muted"> · {r}×</span></li>)}</ul>
+          ) : (
+            <p className="empty">Cited papers you haven’t added will show here.</p>
+          )}
+        </div>
+        <div className="card">
+          <h2>How it works</h2>
+          <ol className="steps">
+            <li><span><b>Upload</b> a PDF, .txt or .md</span></li>
+            <li><span><b>Map</b>: AI splits it into sections and ideas</span></li>
+            <li><span><b>Link</b>: shared ideas join your papers</span></li>
+            <li><span><b>Ask</b>: answers cite your notes</span></li>
+          </ol>
+        </div>
+        {brain.tags.length > 0 && (
+          <div className="card full">
+            <h2>Tags</h2>
+            <div className="tag-cloud">
+              {brain.tags.map(([t, c]) => <Link key={t} href={tagHref(t)} className="tag">#{t} <span className="muted">{c}</span></Link>)}
+            </div>
           </div>
-        </section>
-      </div>
+        )}
+      </section>
     </div>
   );
 }

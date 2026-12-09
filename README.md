@@ -21,8 +21,8 @@
 ---
 
 <p align="center">
-  <img src="docs/paper-note.png" alt="A mapped paper: summary, structure, key ideas, backlinks and related notes" width="100%">
-  <br><sub>A paper mapped into the vault: summary, sections, key ideas, backlinks and related notes (example paper: <i>Universal Transformers</i>, 2019).</sub>
+  <img src="docs/home.jpg" alt="ResearchMind dashboard: glass panels over an animated 3D brain where your ideas light up" width="100%">
+  <br><sub>The dashboard: your papers' ideas light up on a slowly turning 3D brain (drag to rotate). Shown with the example paper <i>Universal Transformers</i> (2019).</sub>
 </p>
 
 ## ✨ At a glance
@@ -34,6 +34,7 @@ already in your vault. Ideas shared by several papers become shared notes, so pa
 | | |
 |---|---|
 | 📄 **Paper → notes** | PDF, `.txt` or `.md`. Read in the browser, mapped by AI into a paper note, section notes and concept notes |
+| 🌌 **3D brain dashboard** | Glass panels over an animated neural-cloud brain; your most connected ideas light up on it |
 | 🕸️ **Knowledge graph** | Interactive force graph of notes, unwritten ideas and tags; hover to light up a neighbourhood |
 | 🔗 **Links like Obsidian** | `[[wikilinks]]`, `#tags`, backlinks, an outline, and *related notes* ranked with the reasons |
 | 🤖 **Ask (Graph RAG)** | Answers from your notes plus their graph neighbours, cited as clickable `[[links]]` |
@@ -44,8 +45,11 @@ already in your vault. Ideas shared by several papers become shared notes, so pa
 | 🌍 **Public mode** | No password, empty vault, each visitor's papers kept private to their browser |
 
 <p align="center">
-  <img src="docs/graph.png" alt="Knowledge graph of a mapped paper" width="49%">
-  <img src="docs/papers.png" alt="Papers page with upload, model and effort picker" width="49%">
+  <img src="docs/paper-note.jpg" alt="A mapped paper: summary, sections, key ideas, backlinks" width="49%">
+  <img src="docs/graph.jpg" alt="Knowledge graph of a mapped paper" width="49%">
+  <img src="docs/papers.jpg" alt="Papers page: upload, model and effort" width="49%">
+  <img src="docs/ask.jpg" alt="Ask: model picker and effort levels" width="49%">
+  <br><sub>A mapped paper · its knowledge graph · upload with model + effort · Ask with model + effort</sub>
 </p>
 
 ## 🚀 Quick start
