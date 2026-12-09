@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+
+# ResearchMind's index is rebuilt from the notes, so it isn't versioned
+vault/.researchmind/
+
+# Obsidian's per-machine window state
+vault/.obsidian/workspace*.json
+vault/.obsidian/cache
+vault/.trash/

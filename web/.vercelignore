@@ -1,0 +1,5 @@
+# Upload the generated data/brain.json (git ignores it), but not local build output.
+node_modules
+.next
+.env*.local
+data/papers

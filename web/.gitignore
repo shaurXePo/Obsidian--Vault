@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.vercel/
+next-env.d.ts
+*.tsbuildinfo
+.env*.local
+
+# Generated from the vault by `npm run sync`; it holds every note, so it isn't committed.
+data/brain.json
+
+# Uploaded papers when running locally (on Vercel they live in Redis).
+data/papers/
