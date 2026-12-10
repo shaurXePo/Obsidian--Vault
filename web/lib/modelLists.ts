@@ -9,6 +9,7 @@ export const OPENROUTER_MODELS: ModelOption[] = [
   { id: "openai/gpt-oss-120b", label: "GPT-OSS 120B" },
   { id: "nvidia/nemotron-3-ultra-550b-a55b", label: "Nemotron 3 Ultra 550B" },
   { id: "openai/gpt-oss-20b", label: "GPT-OSS 20B" },
+  { id: "amazon/ergo-1.0", label: "Amazon Ergo" },
   { id: "anthropic/claude-sonnet-5.5", label: "Claude Sonnet 5.5 (via OpenRouter)" },
   { id: "anthropic/claude-opus-5.5", label: "Claude Opus 5.5 (via OpenRouter)" },
 ];

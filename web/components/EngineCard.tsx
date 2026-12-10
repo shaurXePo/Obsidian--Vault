@@ -9,6 +9,7 @@ const SHOWN = [
   { id: "openai/gpt-oss-120b:free", sub: "OpenRouter · free tier", via: "openrouter" },
   { id: "nvidia/nemotron-3-ultra-550b-a55b:free", sub: "OpenRouter · free tier", via: "openrouter" },
   { id: "openai/gpt-oss-20b:free", sub: "OpenRouter · free tier", via: "openrouter" },
+  { id: "amazon/ergo-1.0", sub: "OpenRouter · paid", via: "openrouter" },
   { id: "claude-sonnet-5-5", sub: "Anthropic · Claude API key", via: "anthropic" },
   { id: "claude-opus-5-5", sub: "Anthropic · Claude API key", via: "anthropic" },
 ] as const;

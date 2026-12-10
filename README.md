@@ -38,7 +38,7 @@ already in your vault. Ideas shared by several papers become shared notes, so pa
 | 🕸️ **Knowledge graph** | Interactive force graph of notes, unwritten ideas and tags; hover to light up a neighbourhood |
 | 🔗 **Links like Obsidian** | `[[wikilinks]]`, `#tags`, backlinks, an outline, and *related notes* ranked with the reasons |
 | 🤖 **Ask (Graph RAG)** | Answers from your notes plus their graph neighbours, cited as clickable `[[links]]` |
-| 🎛️ **Model + effort** | GPT-OSS 120B / 20B, Nemotron 3 Ultra 550B, Claude Sonnet / Opus · effort Low · Medium · High · Extra |
+| 🎛️ **Model + effort** | GPT-OSS 120B / 20B, Nemotron 3 Ultra 550B, Amazon Ergo, Claude Sonnet / Opus · effort Low · Medium · High · Extra |
 | 🔑 **Bring your own AI** | Visitors *Sign in with OpenRouter* or add a Claude API key, so it runs on their tokens |
 | 🔍 **Search & timeline** | BM25 full-text search with prefix matching · day-by-day timeline · `Ctrl K` quick switcher |
 | 🧩 **Claude MCP server** | The same vault as tools for Claude Code: search, read, related, path-finding, safe writes |
@@ -107,6 +107,7 @@ Long papers are read up to their first 120,000 characters (about 30k tokens). Sc
 | GPT-OSS 120B | `openai/gpt-oss-120b:free` | default · good balance |
 | Nemotron 3 Ultra 550B | `nvidia/nemotron-3-ultra-550b-a55b:free` | largest · slower · NVIDIA logs free-endpoint prompts |
 | GPT-OSS 20B | `openai/gpt-oss-20b:free` | fastest · fine for short papers |
+| Amazon Ergo | `amazon/ergo-1.0` | Amazon's open-weight reasoning model (1.1T MoE, 1M context) · paid |
 | Claude Sonnet / Opus 5.5 | `claude-sonnet-5-5`, `claude-opus-5-5` | direct, with a Claude API key (or via OpenRouter) |
 
 Drop `:free` for the paid versions (higher limits). **Effort:** Low · Medium · High · Extra
