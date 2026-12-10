@@ -63,7 +63,7 @@ export default function GraphCanvas({ nodes, edges, width, height, lit, focus, o
       graphData={data}
       width={width}
       height={height}
-      backgroundColor="#1e1e1e"
+      backgroundColor="rgba(4,8,10,0.72)"
       warmupTicks={60}
       cooldownTicks={150}
       onEngineStop={() => {
