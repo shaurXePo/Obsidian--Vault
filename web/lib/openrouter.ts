@@ -8,7 +8,7 @@ const API = `${(process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1
 
 export const DEFAULT_MODELS = OPENROUTER_MODELS;
 
-/** Any OpenRouter model id, e.g. "openai/gpt-oss-120b:free". Users paying with their own key may pick any. */
+/** Any OpenRouter model id, e.g. "openai/gpt-oss-20b:free". Users paying with their own key may pick any. */
 export const isOpenRouterModel = (id: string) => /^[a-z0-9][\w.-]*\/[\w.:-]+$/i.test(id);
 
 export function openRouterModels(): ModelOption[] {
