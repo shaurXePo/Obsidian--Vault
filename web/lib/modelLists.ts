@@ -3,7 +3,7 @@ import type { ModelOption } from "./types";
 
 /** OpenRouter models. ":free" endpoints cost nothing but are rate limited, and the provider may log prompts. */
 export const OPENROUTER_MODELS: ModelOption[] = [
-  { id: "openai/gpt-oss-120b:free", label: "GPT-OSS 120B (free)" },
+  // OpenRouter withdrew the free GPT-OSS 120B endpoint (Dec 2026): only the paid one is listed.
   { id: "nvidia/nemotron-3-ultra-550b-a55b:free", label: "Nemotron 3 Ultra 550B (free)" },
   { id: "openai/gpt-oss-20b:free", label: "GPT-OSS 20B (free)" },
   { id: "openai/gpt-oss-120b", label: "GPT-OSS 120B" },

@@ -104,13 +104,13 @@ Long papers are read up to their first 120,000 characters (about 30k tokens). Sc
 
 | Model | OpenRouter id | Notes |
 |---|---|---|
-| GPT-OSS 120B | `openai/gpt-oss-120b:free` | default · good balance |
-| Nemotron 3 Ultra 550B | `nvidia/nemotron-3-ultra-550b-a55b:free` | largest · slower · NVIDIA logs free-endpoint prompts |
-| GPT-OSS 20B | `openai/gpt-oss-20b:free` | fastest · fine for short papers |
+| Nemotron 3 Ultra 550B | `nvidia/nemotron-3-ultra-550b-a55b:free` | default · free · largest · slower · NVIDIA logs free-endpoint prompts |
+| GPT-OSS 20B | `openai/gpt-oss-20b:free` | free · fastest · fine for short papers |
+| GPT-OSS 120B | `openai/gpt-oss-120b` | paid (low cost) · good balance; OpenRouter withdrew its free version |
 | Amazon Ergo | `amazon/ergo-1.0` | Amazon's open-weight reasoning model (1.1T MoE, 1M context) · paid |
 | Claude Sonnet / Opus 5.5 | `claude-sonnet-5-5`, `claude-opus-5-5` | direct, with a Claude API key (or via OpenRouter) |
 
-Drop `:free` for the paid versions (higher limits). **Effort:** Low · Medium · High · Extra
+Drop `:free` for the paid versions (higher limits). Free endpoints come and go on OpenRouter; set `OPENROUTER_MODELS` to change the list without a code change. **Effort:** Low · Medium · High · Extra
 (Extra = Claude `xhigh`, or OpenRouter `high` with twice the token budget).
 
 **🔑 Connect AI (`/connect`):** visitors bring their own account, so it runs on *their* tokens:
