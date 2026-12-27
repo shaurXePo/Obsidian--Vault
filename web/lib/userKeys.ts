@@ -9,6 +9,7 @@ import type { ModelOption } from "./types";
 const OR_KEY = "researchmind-openrouter-key";
 const ANTHROPIC_KEY = "researchmind-anthropic-key";
 const OLLAMA_KEY = "researchmind-ollama-key";
+const HF_KEY = "researchmind-hf-key";
 const EVENT = LOCAL_EVENT;
 
 export interface UserKeys {
@@ -16,11 +17,14 @@ export interface UserKeys {
   anthropic: string | null;
   /** An Ollama Cloud API key. */
   ollama: string | null;
+  /** A Hugging Face token with Inference Providers permission. */
+  hf: string | null;
   /** Ollama on this computer, if connected. */
   local: LocalOllama | null;
 }
 
-const STORE: Record<"openrouter" | "anthropic" | "ollama", string> = { openrouter: OR_KEY, anthropic: ANTHROPIC_KEY, ollama: OLLAMA_KEY };
+type KeyName = "openrouter" | "anthropic" | "ollama" | "hf";
+const STORE: Record<KeyName, string> = { openrouter: OR_KEY, anthropic: ANTHROPIC_KEY, ollama: OLLAMA_KEY, hf: HF_KEY };
 
 const read = (k: string) => {
   try {
@@ -31,10 +35,10 @@ const read = (k: string) => {
 };
 
 export function getUserKeys(): UserKeys {
-  return { openrouter: read(OR_KEY), anthropic: read(ANTHROPIC_KEY), ollama: read(OLLAMA_KEY), local: getLocalOllama() };
+  return { openrouter: read(OR_KEY), anthropic: read(ANTHROPIC_KEY), ollama: read(OLLAMA_KEY), hf: read(HF_KEY), local: getLocalOllama() };
 }
 
-export function setUserKey(which: "openrouter" | "anthropic" | "ollama", value: string | null) {
+export function setUserKey(which: KeyName, value: string | null) {
   try {
     if (value) localStorage.setItem(STORE[which], value.trim());
     else localStorage.removeItem(STORE[which]);
@@ -50,10 +54,11 @@ export function keyHeaders(): Record<string, string> {
     ...(keys.openrouter ? { "x-user-openrouter-key": keys.openrouter } : {}),
     ...(keys.anthropic ? { "x-user-anthropic-key": keys.anthropic } : {}),
     ...(keys.ollama ? { "x-user-ollama-key": keys.ollama } : {}),
+    ...(keys.hf ? { "x-user-hf-key": keys.hf } : {}),
   };
 }
 
-const EMPTY: UserKeys = { openrouter: null, anthropic: null, ollama: null, local: null };
+const EMPTY: UserKeys = { openrouter: null, anthropic: null, ollama: null, hf: null, local: null };
 
 export function useUserKeys(): UserKeys {
   const [keys, setKeys] = useState<UserKeys>(EMPTY);
@@ -75,11 +80,12 @@ export function useUserKeys(): UserKeys {
 interface LiveModels {
   openrouterFree: ModelOption[];
   ollama: ModelOption[];
-  server: { openrouter: boolean; ollama: boolean };
+  huggingface: ModelOption[];
+  server: { openrouter: boolean; ollama: boolean; huggingface: boolean };
 }
 
 let live: Promise<LiveModels> | null = null;
-const NO_LIVE: LiveModels = { openrouterFree: [], ollama: [], server: { openrouter: false, ollama: false } };
+const NO_LIVE: LiveModels = { openrouterFree: [], ollama: [], huggingface: [], server: { openrouter: false, ollama: false, huggingface: false } };
 
 function fetchLive(): Promise<LiveModels> {
   live ??= fetch("/api/models")
@@ -113,6 +119,7 @@ export function useAvailableModels(serverModels: ModelOption[]): ModelOption[] {
     ...(!keys.openrouter && liveModels.server.openrouter ? OPENROUTER_PAID_MODELS.map((m) => ({ ...m, group: "Paid · OpenRouter (connect your account)" })) : []),
     ...(openrouter ? liveModels.openrouterFree : []),
     ...(keys.ollama || liveModels.server.ollama ? liveModels.ollama : []),
+    ...(keys.hf || liveModels.server.huggingface ? (liveModels.huggingface ?? []) : []),
     ...(keys.anthropic ? CLAUDE_MODELS : []),
   ];
   return all.filter((m, i) => all.findIndex((x) => x.id === m.id) === i);

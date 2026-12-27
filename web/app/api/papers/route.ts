@@ -9,6 +9,7 @@ import { REV_COOKIE, VISITOR_COOKIE, isPublic, isVisitorId, revCookie } from "@/
 import { MAX_PAPER_CHARS, extractJson, ingestMessages, paperId, toExtract } from "@/lib/ingest";
 import { withFallback } from "@/lib/fallback";
 import { isLocalModel, labelFor } from "@/lib/modelLists";
+import { streamHf } from "@/lib/huggingface";
 import { streamOllama } from "@/lib/ollama";
 import { OpenRouterError, openRouterModels, pickEffort, streamChat } from "@/lib/openrouter";
 import { fallbackChain, routeFor } from "@/lib/route";
@@ -105,7 +106,7 @@ export async function POST(request: NextRequest) {
           const { stop } = await streamClaudeText({ apiKey: route.apiKey, model: route.model, system: system.content, user: user.content, effort, maxTokens: 24000, signal: request.signal, onText });
           if (stop === "max_tokens") send({ type: "notice", message: "The model ran out of room; trying to use what it wrote." });
         } else {
-          const stream = route.kind === "ollama" ? streamOllama : streamChat;
+          const stream = route.kind === "ollama" ? streamOllama : route.kind === "hf" ? streamHf : streamChat;
           const chunks = withFallback(
             fallbackChain(route),
             (m) => stream({ model: m, apiKey: route.apiKey, messages: [system, user], signal: request.signal, maxTokens: 24000, effort }),

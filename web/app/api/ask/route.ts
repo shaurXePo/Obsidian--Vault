@@ -8,6 +8,7 @@ import { aiProvider, type Provider } from "@/lib/ai";
 import { getBrain, toSources, type Retrieved } from "@/lib/brain";
 import { claudeError, streamClaudeText } from "@/lib/claude";
 import { withFallback } from "@/lib/fallback";
+import { streamHf } from "@/lib/huggingface";
 import { streamOllama } from "@/lib/ollama";
 import { OpenRouterError, pickEffort, streamChat } from "@/lib/openrouter";
 import { fallbackChain, routeFor, type Route } from "@/lib/route";
@@ -148,7 +149,7 @@ async function streamOpenAIStyle({ route, model, apiKey, user, vaultMap, effort,
     { role: "system" as const, content: `${SYSTEM_PROMPT}\n\n${vaultMap}` },
     { role: "user" as const, content: user },
   ];
-  const stream = route?.kind === "ollama" ? streamOllama : streamChat;
+  const stream = route?.kind === "ollama" ? streamOllama : route?.kind === "hf" ? streamHf : streamChat;
   const chain = route ? fallbackChain(route) : [model];
   for await (const chunk of withFallback(chain, (m) => stream({ model: m, signal, effort, apiKey, messages }), {
     signal,
@@ -162,11 +163,12 @@ async function streamOpenAIStyle({ route, model, apiKey, user, vaultMap, effort,
   else if (finish === "content_filter") send({ type: "notice", message: "The provider filtered this answer." });
 }
 
-const STREAMERS: Record<Provider["id"] | "ollama", (args: StreamArgs) => Promise<void>> = {
+const STREAMERS: Record<Provider["id"] | "ollama" | "hf", (args: StreamArgs) => Promise<void>> = {
   claude: streamClaude,
   gemini: streamGemini,
   openrouter: streamOpenAIStyle,
   ollama: streamOpenAIStyle,
+  hf: streamOpenAIStyle,
 };
 
 export async function POST(request: NextRequest) {
@@ -190,7 +192,7 @@ export async function POST(request: NextRequest) {
   const route = routeFor(parsed.model, request.headers);
   const gemini = aiProvider()?.id === "gemini" && (!parsed.model || parsed.model === aiProvider()?.model) ? aiProvider() : null;
   if ("error" in route && !gemini) return Response.json({ error: route.error }, { status: 503 });
-  const providerId: Provider["id"] | "ollama" = "error" in route ? "gemini" : route.kind;
+  const providerId: Provider["id"] | "ollama" | "hf" = "error" in route ? "gemini" : route.kind;
   const model = "error" in route ? gemini!.model : route.model;
   const apiKey = "error" in route ? undefined : (route.apiKey ?? undefined);
 

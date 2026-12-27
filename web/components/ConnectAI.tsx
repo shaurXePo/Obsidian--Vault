@@ -7,7 +7,7 @@ import { DEFAULT_LOCAL_URL, connectLocalOllama, setLocalOllama } from "@/lib/loc
 
 const mask = (k: string) => `${k.slice(0, 8)}…${k.slice(-4)}`;
 
-export function ConnectAI({ server }: { server: { openrouter: boolean; claude: boolean; gemini: boolean; ollama: boolean } }) {
+export function ConnectAI({ server }: { server: { openrouter: boolean; claude: boolean; gemini: boolean; ollama: boolean; huggingface: boolean } }) {
   const keys = useUserKeys();
   const params = useSearchParams();
   const router = useRouter();
@@ -15,6 +15,7 @@ export function ConnectAI({ server }: { server: { openrouter: boolean; claude: b
   const [orInput, setOrInput] = useState("");
   const [claudeInput, setClaudeInput] = useState("");
   const [ollamaInput, setOllamaInput] = useState("");
+  const [hfInput, setHfInput] = useState("");
   const [localUrl, setLocalUrl] = useState(DEFAULT_LOCAL_URL);
   const [checking, setChecking] = useState(false);
   const [origin, setOrigin] = useState("https://your-site");
@@ -100,6 +101,47 @@ export function ConnectAI({ server }: { server: { openrouter: boolean; claude: b
             <input type="password" value={claudeInput} onChange={(e) => setClaudeInput(e.target.value)} placeholder="sk-ant-…" autoComplete="off" />
             <button className="btn" disabled={!claudeInput.trim()}>Save</button>
           </form>
+        )}
+      </section>
+
+      <section className="card connect-card">
+        <div className="connect-head">
+          <h2>Hugging Face</h2>
+          <span className={`pill ${keys.hf ? "live" : server.huggingface ? "dep" : ""}`}>
+            {keys.hf ? "Your token" : server.huggingface ? "Site’s token" : "Not connected"}
+          </span>
+        </div>
+        <p className="muted">
+          Every chat model that Hugging Face’s Inference Providers serve today (DeepSeek, Qwen, GLM, Kimi, Llama, Mistral, Gemma…), listed live and refreshed every few hours. Use is billed to your Hugging Face account: PRO includes monthly credit, free accounts need to buy credit first.
+        </p>
+        {keys.hf ? (
+          <div className="connect-row">
+            <code>{mask(keys.hf)}</code>
+            <button className="btn" onClick={() => setUserKey("hf", null)}>Remove</button>
+          </div>
+        ) : (
+          <>
+            <p className="muted small">
+              <a href="https://huggingface.co/settings/tokens/new?ownUserPermissions=inference.serverless.write&tokenType=fineGrained" target="_blank" rel="noreferrer">
+                Create a token →
+              </a>{" "}
+              (fine-grained, with “Make calls to Inference Providers”), then paste it here.
+            </p>
+            <form
+              className="connect-row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const v = hfInput.trim();
+                if (!/^hf_[\w-]{20,}$/.test(v)) return setMsg({ kind: "error", text: "That doesn’t look like a Hugging Face token (they start with hf_)." });
+                setUserKey("hf", v);
+                setHfInput("");
+                setMsg({ kind: "ok", text: "Hugging Face token saved in this browser. Its models are in every model picker now." });
+              }}
+            >
+              <input type="password" value={hfInput} onChange={(e) => setHfInput(e.target.value)} placeholder="hf_…" autoComplete="off" />
+              <button className="btn" disabled={!hfInput.trim()}>Save</button>
+            </form>
+          </>
         )}
       </section>
 

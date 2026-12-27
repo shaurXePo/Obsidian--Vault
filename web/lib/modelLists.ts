@@ -10,6 +10,8 @@ export const LIVE_GROUP = "More free models (live from OpenRouter)";
 export const CLAUDE_GROUP = "Claude · Anthropic API";
 export const OLLAMA_CLOUD_GROUP = "Ollama Cloud";
 export const OLLAMA_LOCAL_GROUP = "Ollama · on this computer (free)";
+export const HF_GROUP = "Hugging Face";
+export const HF_FREE_GROUP = "Hugging Face · free providers";
 
 /** OpenRouter's router that sends each request to whichever free model is up. */
 export const FREE_ROUTER = "openrouter/free";
@@ -83,11 +85,20 @@ export const ollamaLabel = (name: string) => OLLAMA_LABELS[name] ?? name;
 export const ollamaCloudOption = (name: string): ModelOption => ({ id: OLLAMA_PREFIX + name, label: ollamaLabel(name), group: OLLAMA_CLOUD_GROUP });
 export const localOption = (name: string): ModelOption => ({ id: LOCAL_PREFIX + name, label: name, group: OLLAMA_LOCAL_GROUP, free: true });
 
+/* ---------- Hugging Face Inference Providers ---------- */
+
+/** Hugging Face models are "hf:<owner>/<name>", e.g. "hf:deepseek-ai/DeepSeek-V4.1-Flash". */
+export const HF_PREFIX = "hf:";
+export const isHfModel = (id: string) => id.startsWith(HF_PREFIX) && /^[\w.-]+\/[\w.:-]+$/.test(id.slice(HF_PREFIX.length));
+/** Tried, in order, if a Hugging Face model is down (billed to the same Hugging Face account). */
+export const HF_BACKUPS = ["deepseek-ai/DeepSeek-V4.1-Flash", "Qwen/Qwen4-35B-A3B"];
+
 /** A label for any model id, for notices and the paper's "mapped by" line. */
 export function labelFor(id: string, extra: ModelOption[] = []): string {
   const m = [...extra, ...OPENROUTER_MODELS, ...CLAUDE_MODELS].find((x) => x.id === id);
   if (m) return m.label + (m.free && m.group === FREE_GROUP ? " (free)" : "");
   if (isOllamaCloudModel(id)) return `${ollamaLabel(id.slice(OLLAMA_PREFIX.length))} (Ollama Cloud)`;
   if (isLocalModel(id)) return `${id.slice(LOCAL_PREFIX.length)} (your Ollama)`;
+  if (isHfModel(id)) return `${id.slice(HF_PREFIX.length).split("/").pop()} (Hugging Face)`;
   return id;
 }

@@ -38,7 +38,7 @@ already in your vault. Ideas shared by several papers become shared notes, so pa
 | 🕸️ **Knowledge graph** | Interactive force graph of notes, unwritten ideas and tags; hover to light up a neighbourhood |
 | 🔗 **Links like Obsidian** | `[[wikilinks]]`, `#tags`, backlinks, an outline, and *related notes* ranked with the reasons |
 | 🤖 **Ask (Graph RAG)** | Answers from your notes plus their graph neighbours, cited as clickable `[[links]]` |
-| 🎛️ **Model + effort** | 9 free OpenRouter models + every new free one · paid GPT-OSS, DeepSeek, Kimi, Qwen, Ergo, Claude · Ollama (your computer or cloud) · automatic backup · effort Low · Medium · High · Extra |
+| 🎛️ **Model + effort** | 9 free OpenRouter models + every new free one · paid GPT-OSS, DeepSeek, Kimi, Qwen, Ergo, Claude · Ollama (your computer or cloud) · every Hugging Face Inference Providers model · automatic backup · effort Low · Medium · High · Extra |
 | 🔑 **Bring your own AI** | Visitors *Sign in with OpenRouter* or add a Claude API key, so it runs on their tokens |
 | 🔍 **Search & timeline** | BM25 full-text search with prefix matching · day-by-day timeline · `Ctrl K` quick switcher |
 | 🧩 **Claude MCP server** | The same vault as tools for Claude Code: search, read, related, path-finding, safe writes |
@@ -131,6 +131,14 @@ Backups are always free models, so a fallback never costs money.
 | **Ollama Cloud** | billed per token by Ollama | Paste an API key from ollama.com/settings/keys: GPT-OSS 120B, DeepSeek V4, Kimi K3, GLM 5.3, Nemotron 3 Ultra, Gemma 4 and the rest of Ollama's cloud list. |
 | **Self-hosted site** | free | Running ResearchMind yourself? Set `OLLAMA_BASE_URL=http://localhost:11434/v1` and the server uses your Ollama for everyone. |
 
+**🤗 Hugging Face:** every chat model that Hugging Face's [Inference Providers](https://huggingface.co/docs/inference-providers)
+serve today (DeepSeek, Qwen, GLM, Kimi, Llama, Mistral, Gemma…), read live from `router.huggingface.co/v1/models`
+and refreshed every 6 hours. Only models some provider runs are listed (the Hub's "Inference Available" filter);
+the rest of the Hub's millions of models have nobody serving them. Paste a fine-grained token with
+"Make calls to Inference Providers" on `/connect`. Billed to that Hugging Face account: PRO includes monthly credit,
+free accounts need to buy credit. Effort maps to each model's own reasoning levels; if a model is down,
+DeepSeek V4.1 Flash, then Qwen 4 35B, take over.
+
 **Claude direct:** `claude-sonnet-5-5`, `claude-opus-5-5` with a Claude API key.
 **Effort:** Low · Medium · High · Extra (Extra = Claude `xhigh`, or `high` with twice the token budget).
 
@@ -139,10 +147,11 @@ Backups are always free models, so a fallback never costs money.
 1. **Sign in with OpenRouter**: one click (OAuth PKCE); OpenRouter creates a key on their account. No key to copy.
 2. **Paste an OpenRouter key** (`sk-or-…`) instead, if they prefer.
 3. **Connect Ollama** on their own computer (free), or paste an **Ollama Cloud** key.
-4. **Paste a Claude API key** (`sk-ant-…`, from the Claude Console). A Claude Pro / Max plan doesn't include API use.
+4. **Paste a Hugging Face token** (`hf_…`) for every model Hugging Face's Inference Providers serve.
+5. **Paste a Claude API key** (`sk-ant-…`, from the Claude Console). A Claude Pro / Max plan doesn't include API use.
 
 Keys stay in the visitor's browser and travel to the server only with each request; they're never stored.
-The site's own `OPENROUTER_API_KEY` / `ANTHROPIC_API_KEY` / `OLLAMA_API_KEY` is used only when a visitor hasn't connected anything,
+The site's own `OPENROUTER_API_KEY` / `ANTHROPIC_API_KEY` / `OLLAMA_API_KEY` / `HF_TOKEN` is used only when a visitor hasn't connected anything,
 and the site's OpenRouter key runs free models only unless you set `OPENROUTER_ALLOW_PAID=1`.
 
 ## 🔌 Use it from Claude Code (MCP)
@@ -209,7 +218,7 @@ syncs it and deploys with the Vercel CLI). See [`web/.env.example`](web/.env.exa
 - [x] **Phase 1**: index, knowledge graph, MCP server, CLI
 - [x] **Phase 2**: web app: notes, graph, search, timeline, Ask (Graph RAG)
 - [x] **Phase 3**: paper upload → knowledge graph · OpenRouter models · effort levels · connect your own AI · public mode
-- [x] **Phase 4**: live free-model list · automatic model backup · Ollama (local and cloud)
+- [x] **Phase 4**: live free-model list · automatic model backup · Ollama (local and cloud) · Hugging Face
 - [ ] **Phase 4**: semantic search, figure and table extraction, reading recommendations
 
 <div align="center"><sub>Built with Next.js, TypeScript, Python, NetworkX, SQLite FTS and Obsidian.</sub></div>

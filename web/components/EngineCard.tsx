@@ -12,6 +12,7 @@ const SHOWN = [
   { id: "amazon/ergo-1.0", sub: "OpenRouter · paid", via: "openrouter" },
   { id: "local", sub: "Ollama on your computer · free", via: "local" },
   { id: "ollama:gpt-oss:120b", sub: "Ollama Cloud · API key", via: "ollama" },
+  { id: "hf", sub: "Hugging Face · token", via: "hf" },
   { id: "claude-sonnet-5-5", sub: "Anthropic · Claude API key", via: "anthropic" },
   { id: "claude-opus-5-5", sub: "Anthropic · Claude API key", via: "anthropic" },
 ] as const;
@@ -22,14 +23,14 @@ export function EngineCard() {
   const { models: server } = useNotes();
   const live = useLiveModels();
   const label = (id: string) =>
-    id === "local" ? "Your own models" : id.startsWith("ollama:") ? "GPT-OSS 120B and more" : ([...OPENROUTER_MODELS, ...CLAUDE_MODELS].find((m) => m.id === id)?.label ?? id);
+    id === "local" ? "Your own models" : id === "hf" ? "Every Hugging Face chat model" : id.startsWith("ollama:") ? "GPT-OSS 120B and more" : ([...OPENROUTER_MODELS, ...CLAUDE_MODELS].find((m) => m.id === id)?.label ?? id);
   return (
     <div className="card">
       <h2>AI engine</h2>
       <ul className="engine">
         {SHOWN.map((m) => {
-          const mine = m.via === "openrouter" ? !!keys.openrouter : m.via === "local" ? !!keys.local : m.via === "ollama" ? !!keys.ollama : !!keys.anthropic;
-          const site = server.some((s) => s.id === m.id) || (m.via === "ollama" && live.server.ollama);
+          const mine = m.via === "openrouter" ? !!keys.openrouter : m.via === "local" ? !!keys.local : m.via === "ollama" ? !!keys.ollama : m.via === "hf" ? !!keys.hf : !!keys.anthropic;
+          const site = server.some((s) => s.id === m.id) || (m.via === "ollama" && live.server.ollama) || (m.via === "hf" && live.server.huggingface);
           return (
             <li key={m.id}>
               <div>

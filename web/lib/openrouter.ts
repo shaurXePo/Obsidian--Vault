@@ -55,12 +55,33 @@ function explain(status: number, message: string): string {
 
 export interface StreamOptions {
   model: string;
+  /** How to ask for reasoning effort: OpenRouter's {reasoning:{effort}}, OpenAI's reasoning_effort, or not at all. */
+  reasoningStyle?: "openrouter" | "openai" | "none";
+  /** Values the model accepts for reasoning_effort (Hugging Face lists them per model). */
+  efforts?: string[];
+  /** The most output tokens the model's providers allow. */
+  maxOutput?: number;
   messages: ChatMessage[];
   signal?: AbortSignal;
   maxTokens?: number;
   json?: boolean;
   effort?: Effort;
   apiKey?: string | null;
+}
+
+function reasoningParams(opts: StreamOptions, effort: Effort): Record<string, unknown> {
+  const want = effort === "extra" ? "high" : effort;
+  const style = opts.reasoningStyle ?? "openrouter";
+  // Reasoning models (GPT-OSS, Nemotron, …) use this; others ignore it.
+  if (style === "openrouter") return { reasoning: { effort: want } };
+  if (style === "none" || !opts.efforts?.length) return {};
+  // The nearest level the model supports, e.g. "high" when it offers only low and high.
+  const order = ["minimal", "low", "medium", "high", "xhigh"];
+  const target = effort === "extra" && opts.efforts.includes("xhigh") ? "xhigh" : want;
+  const distance = (e: string) => Math.abs(order.indexOf(e) - order.indexOf(target));
+  // Nearest level; on a tie, the higher one (Medium → High when only Low and High exist).
+  const pick = [...opts.efforts].sort((a, b) => distance(a) - distance(b) || order.indexOf(b) - order.indexOf(a))[0];
+  return { reasoning_effort: pick };
 }
 
 /** POSTs an OpenAI-style streaming chat completion and yields its chunks. */
@@ -76,9 +97,8 @@ export async function* streamCompletions(
       model: opts.model,
       messages: opts.messages,
       stream: true,
-      max_tokens: (opts.maxTokens ?? 16000) * (effort === "extra" ? 2 : 1),
-      // Reasoning models (GPT-OSS, Nemotron, …) use this; others ignore it.
-      reasoning: { effort: effort === "extra" ? "high" : effort },
+      max_tokens: Math.min((opts.maxTokens ?? 16000) * (effort === "extra" ? 2 : 1), opts.maxOutput ?? Infinity),
+      ...reasoningParams(opts, effort),
       ...(opts.json ? { response_format: { type: "json_object" } } : {}),
     }),
   }).catch((err) => {
