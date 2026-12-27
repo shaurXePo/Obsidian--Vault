@@ -6,10 +6,12 @@ import { noteHref } from "@/lib/links";
 import type { Effort, IngestEvent, ModelOption } from "@/lib/types";
 import { ModelPicker } from "./ModelPicker";
 import Link from "next/link";
-import { keyHeaders, useAvailableModels } from "@/lib/userKeys";
+import { getUserKeys, keyHeaders, useAvailableModels } from "@/lib/userKeys";
 import { streamLocalOllama } from "@/lib/localOllama";
-import { isLocalModel } from "@/lib/modelLists";
-import type { ChatMessage } from "@/lib/sse";
+import { streamOpenRouterFromBrowser } from "@/lib/browserOpenRouter";
+import { withFallback } from "@/lib/fallback";
+import { isLocalModel, isOpenRouterId, labelFor, openRouterChain } from "@/lib/modelLists";
+import type { ChatChunk, ChatMessage } from "@/lib/sse";
 
 const MAX_FILE_MB = 40;
 
@@ -55,13 +57,17 @@ export function PaperUpload({ models: serverModels }: { models: ModelOption[] })
     router.refresh();
   }
 
-  /** Your own Ollama maps the paper; the site writes the prompt and saves the result. */
-  async function mapWithLocalOllama(text: string, pages: number | null, signal: AbortSignal) {
+  /**
+   * Your browser runs the model (your own Ollama, or OpenRouter on your own key); the site only
+   * writes the prompt and saves the result, so a slow model on a long paper isn't cut off.
+   */
+  async function mapInBrowser(text: string, pages: number | null, signal: AbortSignal, openRouterKey: string | null) {
+    let used = model;
     const post = async (extra: object) => {
       const res = await fetch("/api/papers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fileName: file!.name, text, pages, model, effort, ...extra }),
+        body: JSON.stringify({ fileName: file!.name, text, pages, model: used, effort, ...extra }),
         signal,
       });
       const body = await res.json().catch(() => ({}));
@@ -70,10 +76,27 @@ export function PaperUpload({ models: serverModels }: { models: ModelOption[] })
     };
     const prep = (await post({ prepare: true })) as { messages: ChatMessage[]; notice: string | null };
     if (prep.notice) log("notice", prep.notice);
-    log("status", `Asking ${model.slice(6)} on your computer to map the paper… (local models can take several minutes)`);
+    let chunks: AsyncGenerator<ChatChunk>;
+    if (openRouterKey) {
+      log("status", `Asking ${labelFor(model)} to map the paper, straight from your browser… Keep this tab open; slow models can take several minutes.`);
+      chunks = withFallback(
+        openRouterChain(model),
+        (m) => streamOpenRouterFromBrowser({ apiKey: openRouterKey, model: m, messages: prep.messages, effort, maxTokens: 24000, signal }),
+        {
+          signal,
+          onSwitch: (message, next) => {
+            log("notice", message);
+            used = next;
+          },
+        },
+      );
+    } else {
+      log("status", `Asking ${model.slice(6)} on your computer to map the paper… (local models can take several minutes)`);
+      chunks = streamLocalOllama({ model, messages: prep.messages, effort, json: true, signal });
+    }
     let reply = "";
     let thinking = false;
-    for await (const chunk of streamLocalOllama({ model, messages: prep.messages, effort, json: true, signal })) {
+    for await (const chunk of chunks) {
       if (chunk.type === "reasoning" && !thinking) {
         thinking = true;
         log("status", "Your model is reading and reasoning…");
@@ -99,8 +122,9 @@ export function PaperUpload({ models: serverModels }: { models: ModelOption[] })
       const { text, pages } = await readFileText(file);
       if (text.trim().length < 500) throw new Error("Found almost no text. Is this a scanned PDF? Those are images, with no text to read.");
       log("status", `Read ${pages ? `${pages} pages, ` : ""}${text.length.toLocaleString("en")} characters.`);
-      if (isLocalModel(model)) {
-        const done = await mapWithLocalOllama(text, pages, controller.signal);
+      const ownOpenRouter = isOpenRouterId(model) ? getUserKeys().openrouter : null;
+      if (isLocalModel(model) || ownOpenRouter) {
+        const done = await mapInBrowser(text, pages, controller.signal, ownOpenRouter);
         finish(done);
         return;
       }

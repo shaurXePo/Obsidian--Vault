@@ -93,6 +93,18 @@ export const CLAUDE_MODELS: ModelOption[] = [
   { id: "claude-opus-5-5", label: "Claude Opus 5.5", group: CLAUDE_GROUP },
 ];
 
+/** An OpenRouter model id, e.g. "z-ai/glm-5.3:free". */
+export const isOpenRouterId = (id: string) => /^[a-z0-9][\w.-]*\/[\w.:-]+$/i.test(id);
+
+/**
+ * The chosen OpenRouter model, then free backups to try if it is down, rate limited or out of
+ * credit before it starts answering. Backups are always free, so a fallback never costs money.
+ */
+export function openRouterChain(model: string): string[] {
+  const free = OPENROUTER_FREE_MODELS.map((m) => m.id).filter((m) => m !== model && m !== FREE_ROUTER);
+  return [model, ...free.slice(0, 3), ...(model === FREE_ROUTER ? [] : [FREE_ROUTER])];
+}
+
 /* ---------- Ollama ---------- */
 
 /** Ollama Cloud models are "ollama:<name>"; models on the visitor's own computer are "local:<name>". */

@@ -76,7 +76,11 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "Not enough text in that file. Scanned PDFs (images of pages) have no text to read." }, { status: 400 });
   }
   const vaultTitles = vaultNotes.map((n) => n.title);
-  if (typeof body?.model === "string" && isLocalModel(body.model)) return localStep(body.model, fullText, fileName, body, vaultTitles, who ?? undefined);
+  // The visitor's browser runs the model (their own Ollama, or OpenRouter on their own key), so no
+  // server time limit applies: step 1 hands it the prompt, step 2 checks and saves what it wrote.
+  if (typeof body?.model === "string" && (body.prepare === true || typeof body.reply === "string")) {
+    return browserStep(body.model, fullText, fileName, body, vaultTitles, who ?? undefined);
+  }
 
   const route = routeFor(body?.model, request.headers);
   if ("error" in route) return Response.json({ error: route.error }, { status: 503 });
@@ -159,8 +163,8 @@ export async function POST(request: NextRequest) {
   return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "Set-Cookie": revCookie() } });
 }
 
-/** Ollama on the visitor's own computer: step 1 returns the prompt, step 2 checks and saves the reply. */
-async function localStep(
+/** A model run by the visitor's browser: step 1 returns the prompt, step 2 checks and saves the reply. */
+async function browserStep(
   modelId: string,
   fullText: string,
   fileName: string,
@@ -168,12 +172,13 @@ async function localStep(
   vaultTitles: string[],
   who: string | undefined,
 ): Promise<Response> {
-  const truncated = fullText.length > LOCAL_PAPER_CHARS;
-  const text = truncated ? fullText.slice(0, LOCAL_PAPER_CHARS) : fullText;
+  const max = isLocalModel(modelId) ? LOCAL_PAPER_CHARS : MAX_PAPER_CHARS;
+  const truncated = fullText.length > max;
+  const text = truncated ? fullText.slice(0, max) : fullText;
   if (body.prepare === true) {
     return Response.json({
       messages: ingestMessages(text, fileName, vaultTitles),
-      notice: truncated ? `Long paper: your model reads the first ${LOCAL_PAPER_CHARS.toLocaleString("en")} of ${fullText.length.toLocaleString("en")} characters.` : null,
+      notice: truncated ? `Long paper: the model reads the first ${max.toLocaleString("en")} of ${fullText.length.toLocaleString("en")} characters.` : null,
     });
   }
   if (typeof body.reply !== "string" || !body.reply.trim()) return Response.json({ error: "Your model sent back nothing." }, { status: 400 });

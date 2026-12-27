@@ -175,10 +175,11 @@ export async function POST(request: NextRequest) {
   const parsed = parseBody(await request.json().catch(() => null));
   if (!parsed) return Response.json({ error: "Send {question, history?}." }, { status: 400 });
 
-  // Ollama on the visitor's own computer: hand the browser the prompt; it asks its Ollama itself.
+  // The visitor's browser runs the model (their Ollama, or OpenRouter on their own key): hand it the prompt.
   if (parsed.prepare) {
     const brain = await getBrain();
-    const { kept, dropped } = fit(brain.retrieve(parsed.question), LOCAL_CONTEXT_CHARS);
+    const local = typeof parsed.model === "string" && parsed.model.startsWith("local:");
+    const { kept, dropped } = fit(brain.retrieve(parsed.question), local ? LOCAL_CONTEXT_CHARS : MAX_CONTEXT_CHARS);
     return Response.json({
       sources: toSources(kept),
       notices: dropped.length ? [`Left out to fit your model's context: ${dropped.map((d) => d.note.title).join(", ")}.`] : [],

@@ -6,9 +6,11 @@ import { useEffect, useRef, useState } from "react";
 import { noteHref } from "@/lib/links";
 import type { AskEvent, Effort, Source } from "@/lib/types";
 import { ModelPicker } from "./ModelPicker";
-import { keyHeaders, useAvailableModels } from "@/lib/userKeys";
+import { getUserKeys, keyHeaders, useAvailableModels } from "@/lib/userKeys";
 import { streamLocalOllama } from "@/lib/localOllama";
-import { isLocalModel } from "@/lib/modelLists";
+import { streamOpenRouterFromBrowser } from "@/lib/browserOpenRouter";
+import { withFallback } from "@/lib/fallback";
+import { isLocalModel, isOpenRouterId, openRouterChain } from "@/lib/modelLists";
 import type { ChatMessage } from "@/lib/sse";
 import { Markdown } from "./Markdown";
 import { useNotes } from "./NotesContext";
@@ -65,8 +67,10 @@ export function AskView() {
     abort.current = controller;
 
     try {
-      if (isLocalModel(model)) {
-        // The site builds the prompt from your notes; your own Ollama writes the answer.
+      const ownOpenRouter = isOpenRouterId(model) ? getUserKeys().openrouter : null;
+      if (isLocalModel(model) || ownOpenRouter) {
+        // The site builds the prompt from your notes; your browser asks the model (your Ollama,
+        // or OpenRouter on your own key), so the server's time limit can't cut the answer off.
         const res = await fetch("/api/ask", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -76,7 +80,15 @@ export function AskView() {
         const prep = (await res.json().catch(() => ({}))) as { sources?: Source[]; notices?: string[]; messages?: ChatMessage[]; error?: string };
         if (!res.ok || !prep.messages) throw new Error(prep.error ?? `Request failed (${res.status})`);
         update(index, (e) => ({ ...e, sources: prep.sources ?? [], notices: prep.notices ?? [] }));
-        for await (const chunk of streamLocalOllama({ model, messages: prep.messages, effort, signal: controller.signal })) {
+        const messages = prep.messages;
+        const chunks = ownOpenRouter
+          ? withFallback(
+              openRouterChain(model),
+              (m) => streamOpenRouterFromBrowser({ apiKey: ownOpenRouter, model: m, messages, effort, maxTokens: 16000, signal: controller.signal }),
+              { signal: controller.signal, onSwitch: (message) => update(index, (e) => ({ ...e, notices: [...e.notices, message] })) },
+            )
+          : streamLocalOllama({ model, messages, effort, signal: controller.signal });
+        for await (const chunk of chunks) {
           if (chunk.type === "text") update(index, (e) => ({ ...e, answer: e.answer + chunk.text }));
           else if (chunk.type === "finish" && chunk.reason === "length") update(index, (e) => ({ ...e, notices: [...e.notices, "The answer hit the length limit and was cut off."] }));
         }

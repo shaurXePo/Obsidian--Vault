@@ -2,7 +2,7 @@
 // from their browser, never stored here) or the server's own key from the environment. Also builds
 // the list of backup models tried when the chosen one is down (see lib/fallback.ts).
 import { isClaudeModel } from "./claude";
-import { CLAUDE_MODELS, FREE_ROUTER, HF_BACKUPS, HF_PREFIX, OLLAMA_PREFIX, OPENROUTER_FREE_MODELS, isHfModel, isOllamaCloudModel } from "./modelLists";
+import { CLAUDE_MODELS, HF_BACKUPS, HF_PREFIX, OLLAMA_PREFIX, isHfModel, isOllamaCloudModel, openRouterChain } from "./modelLists";
 import { serverHasHf } from "./huggingface";
 import { ollamaBase, serverHasOllama } from "./ollama";
 import { isFreeOpenRouterModel, isOpenRouterModel, openRouterModels } from "./openrouter";
@@ -76,10 +76,7 @@ export function routeFor(requested: unknown, headers: Headers): Route | { error:
  * OpenRouter backs up onto free models only, so a fallback never costs money; Ollama Cloud onto GPT-OSS.
  */
 export function fallbackChain(route: Route): string[] {
-  if (route.kind === "openrouter") {
-    const free = OPENROUTER_FREE_MODELS.map((m) => m.id).filter((m) => m !== route.model && m !== FREE_ROUTER);
-    return [route.model, ...free.slice(0, 3), ...(route.model === FREE_ROUTER ? [] : [FREE_ROUTER])];
-  }
+  if (route.kind === "openrouter") return openRouterChain(route.model);
   if (route.kind === "ollama" && ollamaBase().cloud) {
     return [route.model, ...["gpt-oss:120b", "gpt-oss:20b"].map((m) => OLLAMA_PREFIX + m).filter((m) => m !== route.model)];
   }
