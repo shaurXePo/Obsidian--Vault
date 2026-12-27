@@ -14,7 +14,7 @@ import { streamOllama } from "@/lib/ollama";
 import { OpenRouterError, openRouterModels, pickEffort, streamChat } from "@/lib/openrouter";
 import { fallbackChain, routeFor } from "@/lib/route";
 import { paperPath } from "@/lib/paperNotes";
-import { StoreError, deletePaper, listPapers, savePaper, storeKind } from "@/lib/papers";
+import { StoreError, deletePaper, listPapers, savePaper, savePaperText, storeKind } from "@/lib/papers";
 import type { IngestEvent, Paper } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -144,6 +144,7 @@ export async function POST(request: NextRequest) {
           truncated,
         };
         await savePaper(paper, who ?? undefined);
+        await savePaperText(paper.id, fullText, who ?? undefined).catch((err) => console.error("Couldn’t keep the paper’s text:", err));
         send({ type: "done", id: paper.id, path: paperPath(paper), title: paper.title });
       } catch (err) {
         if (!request.signal.aborted) {
@@ -195,6 +196,7 @@ async function browserStep(
       truncated,
     };
     await savePaper(paper, who);
+    await savePaperText(paper.id, fullText, who).catch((err) => console.error("Couldn’t keep the paper’s text:", err));
     return Response.json({ id: paper.id, path: paperPath(paper), title: paper.title }, { headers: { "Set-Cookie": revCookie() } });
   } catch (err) {
     const message = err instanceof SyntaxError ? "Your model returned broken JSON. Try again or pick a larger model." : err instanceof Error ? err.message : "Couldn't save the paper.";

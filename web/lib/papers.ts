@@ -102,13 +102,57 @@ export async function savePaper(paper: Paper, visitor?: string): Promise<void> {
   }
 }
 
+/* ---------- full text, kept apart so the paper list stays light ---------- */
+
+const TEXT_KEY = "researchmind:ptext";
+const MAX_TEXT_CHARS = 300_000;
+const textKeyFor = (visitor?: string) => (visitor ? `${TEXT_KEY}:${visitor}` : TEXT_KEY);
+
+/** Keeps a paper's extracted text, so Ask can quote the paper itself and not only its notes. */
+export async function savePaperText(id: string, text: string, visitor?: string): Promise<void> {
+  if (!safeId(id) || !text) return;
+  const body = text.slice(0, MAX_TEXT_CHARS);
+  const kind = storeKind();
+  if (kind === "redis") {
+    await redis(["HSET", textKeyFor(visitor), id, body]);
+    if (visitor) await redis(["EXPIRE", textKeyFor(visitor), VISITOR_TTL_S]);
+  } else if (kind === "local") {
+    await mkdir(dirFor(visitor), { recursive: true });
+    await writeFile(path.join(dirFor(visitor), `${id}.txt`), body);
+  }
+}
+
+/** The full texts of these papers that have one (papers mapped before texts were kept have none). */
+export async function getPaperTexts(ids: string[], visitor?: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const wanted = ids.filter(safeId);
+  if (!wanted.length) return out;
+  const kind = storeKind();
+  if (kind === "redis") {
+    const values = await redis<(string | null)[]>(["HMGET", textKeyFor(visitor), ...wanted]);
+    wanted.forEach((id, i) => values?.[i] && out.set(id, values[i]!));
+  } else if (kind === "local") {
+    await Promise.all(
+      wanted.map(async (id) => {
+        const text = await readFile(path.join(dirFor(visitor), `${id}.txt`), "utf8").catch(() => null);
+        if (text) out.set(id, text);
+      }),
+    );
+  }
+  return out;
+}
+
 export async function deletePaper(id: string, visitor?: string): Promise<boolean> {
   if (!safeId(id)) return false;
   const KEY = keyFor(visitor);
   const LOCAL_DIR = dirFor(visitor);
   const kind = storeKind();
-  if (kind === "redis") return (await redis<number>(["HDEL", KEY, id])) > 0;
+  if (kind === "redis") {
+    await redis(["HDEL", textKeyFor(visitor), id]).catch(() => 0);
+    return (await redis<number>(["HDEL", KEY, id])) > 0;
+  }
   if (kind === "local") {
+    await rm(path.join(LOCAL_DIR, `${id}.txt`), { force: true });
     const file = path.join(LOCAL_DIR, `${id}.json`);
     const existed = await readFile(file).then(() => true, () => false);
     await rm(file, { force: true });
