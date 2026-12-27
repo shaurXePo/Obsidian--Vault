@@ -116,6 +116,7 @@ export async function POST(request: NextRequest) {
             (m) => stream({ model: m, apiKey: route.apiKey, messages: [system, user], signal: request.signal, maxTokens: 24000, effort }),
             {
               signal: request.signal,
+              sameAccount: route.kind === "hf" || route.kind === "ollama",
               onSwitch: (message, next) => {
                 send({ type: "notice", message });
                 model.id = next;

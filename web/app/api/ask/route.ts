@@ -202,6 +202,7 @@ async function streamOpenAIStyle({ route, model, apiKey, user, vaultMap, effort,
   for await (const chunk of withFallback(chain, (m) => stream({ model: m, signal, effort, apiKey, messages }), {
     signal,
     onSwitch: (message) => send({ type: "notice", message }),
+    sameAccount: route?.kind === "hf" || route?.kind === "ollama",
   })) {
     // Reasoning tokens are skipped: the page shows "Thinking…" until the answer starts.
     if (chunk.type === "text") send({ type: "text", text: chunk.text });

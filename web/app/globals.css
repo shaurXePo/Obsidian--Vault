@@ -39,14 +39,27 @@ kbd { background: var(--bg-tertiary); border: 1px solid var(--border); border-ra
 .notice { color: var(--text-muted); font-size: 0.9em; border-left: 2px solid var(--border); padding-left: 10px; margin-top: 8px; }
 
 /* ---------- frame: ribbon | sidebar | workspace ---------- */
-.app { display: grid; grid-template-columns: 44px 260px 1fr; height: 100vh; overflow: hidden; }
+.app { display: grid; grid-template-columns: 44px var(--sidebar-w, 260px) 1fr; height: 100vh; overflow: hidden; transition: grid-template-columns 0.28s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.app.sidebar-collapsed { grid-template-columns: 44px 0px 1fr; }
+.app.sidebar-dragging { transition: none; user-select: none; cursor: col-resize; }
 .ribbon { background: var(--bg-secondary); border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; }
 .ribbon-btn { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px; color: var(--text-muted); background: none; border: 0; cursor: pointer; font-size: 17px; }
 .ribbon-btn:hover { background: var(--bg-hover); color: var(--text); text-decoration: none; }
 .ribbon-btn.active { color: var(--accent-text); }
 .mobile-only { display: none; }
 
-.sidebar { background: var(--bg-secondary); border-right: 1px solid var(--border); overflow-y: auto; padding-bottom: 24px; }
+.sidebar { background: var(--bg-secondary); border-right: 1px solid var(--border); position: relative; min-width: 0; overflow: hidden; }
+.sidebar-inner { width: var(--sidebar-w, 260px); height: 100%; overflow-y: auto; padding-bottom: 24px; transition: opacity 0.2s, transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.sidebar-collapsed .sidebar { border-right-color: transparent; }
+/* Hidden (and out of the tab order) once the slide finishes. */
+.sidebar-collapsed .sidebar-inner { opacity: 0; transform: translateX(-24px); visibility: hidden; transition: opacity 0.2s, transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s 0.28s; }
+.sidebar-resizer { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 5; }
+.sidebar-resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 1px; background: transparent; transition: background 0.15s; }
+.sidebar-resizer:hover::after, .sidebar-dragging .sidebar-resizer::after { background: var(--accent); }
+.sidebar-collapsed .sidebar-resizer { display: none; }
+.desktop-only { display: grid; }
+.sidebar-toggle-icon { display: inline-block; transition: transform 0.28s; }
+.sidebar-toggle-icon.closed { transform: scaleX(-1); }
 .sidebar-header { padding: 12px 12px 6px; display: flex; flex-direction: column; gap: 8px; }
 .vault-name { font-weight: 600; }
 .quick { text-align: left; background: var(--bg-primary); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; color: var(--text-faint); cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
@@ -209,8 +222,10 @@ a.tag:hover { text-decoration: none; filter: brightness(1.2); }
   .right-pane { border-left: 0; border-top: 1px solid var(--border); }
 }
 @media (max-width: 760px) {
-  .app { grid-template-columns: 44px 1fr; }
+  .app, .app.sidebar-collapsed { grid-template-columns: 44px 1fr; }
   .mobile-only { display: grid; }
+  .desktop-only, .sidebar-resizer { display: none; }
+  .sidebar-inner, .sidebar-collapsed .sidebar-inner { width: 100%; opacity: 1; transform: none; visibility: visible; }
   .sidebar { position: fixed; left: 44px; top: 0; bottom: 0; width: 260px; z-index: 20; transform: translateX(calc(-100% - 60px)); transition: transform 0.18s; }
   .sidebar-open .sidebar { transform: none; }
   .sidebar-open .scrim { display: block; position: fixed; inset: 0; left: 304px; z-index: 10; }

@@ -9,7 +9,10 @@ function explain(status: number, message: string): string {
   if (status === 401) return "OpenRouter rejected your key. Reconnect on the Connect AI page.";
   if (status === 402) return "Your OpenRouter account is out of credit for this model.";
   if (status === 404) return `OpenRouter doesn't serve this model right now: ${message}`;
-  if (status === 429) return "This model is rate limited right now (free models allow 20 a minute and 50 a day).";
+  if (status === 429 && /per-?day|per day|daily/i.test(message)) {
+    return "You've used today's free requests on OpenRouter (50 a day across all free models; 1,000 a day once you've bought $10 of credit). They reset at midnight UTC, or pick a paid model.";
+  }
+  if (status === 429) return "This model is rate limited right now (free models allow 20 a minute).";
   return `OpenRouter error (${status}): ${message}`;
 }
 

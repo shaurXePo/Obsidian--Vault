@@ -81,10 +81,20 @@ export default function GraphCanvas({ nodes, edges, width, height, lit, focus, m
     return map;
   }, [edges]);
 
+  // Fit the whole graph, but don't blow a small one up to giant circles.
+  const fitView = (ms: number) => {
+    const g = graph.current;
+    if (!g) return;
+    g.zoomToFit(ms, 50);
+    setTimeout(() => {
+      if (g.zoom() > 1.8) g.zoom(1.8, 250);
+    }, ms + 20);
+  };
+
   const isLit = (id: string) => (matches ? matches.has(id) : !lit || id === lit || !!neighbours.get(lit)?.has(id));
 
   useImperativeHandle(handle, () => ({
-    fit: () => graph.current?.zoomToFit(500, 50),
+    fit: () => fitView(500),
     centerOn: (id: string) => {
       const n = data.nodes.find((x) => x.id === id);
       if (n?.x === undefined || n.y === undefined) return;
@@ -114,12 +124,12 @@ export default function GraphCanvas({ nodes, edges, width, height, lit, focus, m
     fitted.current = false;
     g.d3ReheatSimulation();
     // onEngineStop fits the view once the layout settles; this covers a tab that throttles animation frames.
-    const timer = setTimeout(() => g.zoomToFit(500, 50), 2500);
+    const timer = setTimeout(() => fitView(500), 2500);
     return () => clearTimeout(timer);
   }, [data]);
 
   useEffect(() => {
-    if (fitted.current) graph.current?.zoomToFit(300, 50);
+    if (fitted.current) fitView(300);
   }, [width, height]);
 
   // Labels are drawn after the nodes, biggest first, skipping any that would overlap one already drawn.
@@ -172,7 +182,7 @@ export default function GraphCanvas({ nodes, edges, width, height, lit, focus, m
       d3AlphaDecay={0.03}
       d3VelocityDecay={0.35}
       onEngineStop={() => {
-        if (!fitted.current) graph.current?.zoomToFit(500, 50);
+        if (!fitted.current) fitView(500);
         fitted.current = true;
       }}
       nodeLabel={(n) => n.label}

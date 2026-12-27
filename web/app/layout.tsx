@@ -5,14 +5,23 @@ import type { ReactNode } from "react";
 import { Shell } from "@/components/Shell";
 import { aiProvider } from "@/lib/ai";
 import { getBrain } from "@/lib/brain";
+import { isPublic } from "@/lib/mode";
 
-export const metadata: Metadata = {
-  title: { default: "ResearchMind", template: "%s · ResearchMind" },
-  description: "My second brain: an Obsidian vault with a knowledge graph and AI.",
-  robots: { index: false, follow: false },
-};
+const DESCRIPTION = "Upload a research paper and AI maps it into a knowledge graph of linked notes: contributions, method, equations, results and key concepts. Then ask questions about it with free or your own AI models.";
 
-export const viewport: Viewport = { themeColor: "#1e1e1e" };
+export function generateMetadata(): Metadata {
+  // The public demo can be found and shared; a private vault stays out of search engines.
+  return {
+    title: { default: "ResearchMind: research papers to knowledge graphs", template: "%s · ResearchMind" },
+    description: isPublic() ? DESCRIPTION : "A private ResearchMind vault.",
+    robots: isPublic() ? { index: true, follow: true } : { index: false, follow: false },
+    ...(isPublic()
+      ? { openGraph: { title: "ResearchMind", description: DESCRIPTION, type: "website", siteName: "ResearchMind" }, twitter: { card: "summary", title: "ResearchMind", description: DESCRIPTION } }
+      : {}),
+  };
+}
+
+export const viewport: Viewport = { themeColor: "#05090c" };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const brain = await getBrain();

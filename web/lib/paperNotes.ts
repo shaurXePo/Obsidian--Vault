@@ -246,7 +246,8 @@ export function papersToNotes(papers: Paper[], vault: { path: string; aliases: s
       c.related.length ? `## Related ideas\n${c.related.map((r) => `- *${r.label}* ${link(r.target)}`).join("\n")}\n` : "",
     ].join("\n");
     const mtime = Math.max(...c.from.map((f) => notes.find((n) => n.path === f.paper)?.mtime ?? 0));
-    notes.push(raw(c.path, body, ["concept", `concept/${c.kind}`], { kind: c.kind }, mtime));
+    // Tagged by kind (#concept/method, #concept/dataset…); plain concepts just #concept.
+    notes.push(raw(c.path, body, c.kind === "concept" ? ["concept"] : ["concept", `concept/${c.kind}`], { kind: c.kind }, mtime));
   }
   return notes;
 }

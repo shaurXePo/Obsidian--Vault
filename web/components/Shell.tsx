@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { noteHref, tagHref } from "@/lib/links";
 import type { ModelOption, NoteRef } from "@/lib/types";
 import { NotesProvider } from "./NotesContext";
@@ -75,6 +75,61 @@ function TreeChildren({ folder, current, depth }: { folder: Folder; current: str
   );
 }
 
+/** Desktop sidebar: collapsed or not, and its width, remembered in this browser. */
+const SIDEBAR_STORE = "researchmind-sidebar";
+const SIDEBAR_DEFAULT = 260;
+const SIDEBAR_MIN = 190;
+const SIDEBAR_MAX = 480;
+
+function useDesktopSidebar() {
+  const [state, setState] = useState({ collapsed: false, width: SIDEBAR_DEFAULT });
+  const [dragging, setDragging] = useState(false);
+  const loaded = useRef(false);
+  const width = useRef(SIDEBAR_DEFAULT);
+  useEffect(() => {
+    width.current = state.width;
+  }, [state.width]);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SIDEBAR_STORE) ?? "null") as { collapsed?: boolean; width?: number } | null;
+      if (saved) {
+        setState({
+          collapsed: !!saved.collapsed,
+          width: Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Number(saved.width) || SIDEBAR_DEFAULT)),
+        });
+      }
+    } catch {
+      // storage blocked: defaults
+    }
+    loaded.current = true;
+  }, []);
+  useEffect(() => {
+    if (!loaded.current) return;
+    try {
+      localStorage.setItem(SIDEBAR_STORE, JSON.stringify(state));
+    } catch {
+      // storage blocked
+    }
+  }, [state]);
+  const toggle = useCallback(() => setState((s) => ({ ...s, collapsed: !s.collapsed })), []);
+  const startResize = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = width.current;
+    setDragging(true);
+    const move = (ev: PointerEvent) => setState((s) => ({ ...s, width: Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, startW + ev.clientX - startX)) }));
+    const up = () => {
+      setDragging(false);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }, []);
+  const reset = useCallback(() => setState((s) => ({ ...s, width: SIDEBAR_DEFAULT })), []);
+  return { ...state, dragging, toggle, startResize, reset };
+}
+
 const NAV = [
   { href: "/", label: "Home", icon: "⌂" },
   { href: "/graph", label: "Graph", icon: "◉" },
@@ -104,6 +159,7 @@ export function Shell({
   const pathname = usePathname();
   const [sidebar, setSidebar] = useState(false);
   const [palette, setPalette] = useState(false);
+  const desk = useDesktopSidebar();
   const tree = useMemo(() => buildTree(notes), [notes]);
   const nav = ask ? [...NAV, { href: "/ask", label: `Ask ${ask}`, icon: "✦" }] : NAV;
   const current = useMemo(() => {
@@ -124,20 +180,37 @@ export function Shell({
         e.preventDefault();
         setPalette((p) => !p);
       }
+      // Ctrl+\ slides the file sidebar in or out.
+      if ((e.ctrlKey || e.metaKey) && e.key === "\\") {
+        e.preventDefault();
+        desk.toggle();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [desk.toggle]);
 
   if (pathname === "/login") return <>{children}</>;
 
   return (
     <NotesProvider notes={notes} ask={ask} models={models}>
       <BrainBackground nodes={brainNodes} edges={brainEdges} />
-      <div className={`app ${sidebar ? "sidebar-open" : ""}`}>
+      <div
+        className={`app ${sidebar ? "sidebar-open" : ""} ${desk.collapsed ? "sidebar-collapsed" : ""} ${desk.dragging ? "sidebar-dragging" : ""}`}
+        style={{ "--sidebar-w": `${desk.width}px` } as CSSProperties}
+      >
         <nav className="ribbon">
           <button className="ribbon-btn mobile-only" onClick={() => setSidebar(!sidebar)} title="Files">
             ☰
+          </button>
+          <button
+            className="ribbon-btn desktop-only"
+            onClick={desk.toggle}
+            title={desk.collapsed ? "Show files (Ctrl+\\)" : "Hide files (Ctrl+\\)"}
+            aria-label={desk.collapsed ? "Show file sidebar" : "Hide file sidebar"}
+            aria-expanded={!desk.collapsed}
+          >
+            <span className={`sidebar-toggle-icon ${desk.collapsed ? "closed" : ""}`}>◧</span>
           </button>
           {nav.map((n) => (
             <Link key={n.href} href={n.href} title={n.label} className={`ribbon-btn ${pathname === n.href ? "active" : ""}`}>
@@ -149,6 +222,7 @@ export function Shell({
           </button>
         </nav>
         <aside className="sidebar">
+          <div className="sidebar-inner">
           <div className="sidebar-header">
             <Link href="/" className="vault-name">ResearchMind</Link>
             <button className="quick" onClick={() => setPalette(true)}>
@@ -168,6 +242,16 @@ export function Shell({
               </Link>
             ))}
           </div>
+          </div>
+          <div
+            className="sidebar-resizer"
+            onPointerDown={desk.startResize}
+            onDoubleClick={desk.reset}
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize the file sidebar (double-click to reset)"
+            title="Drag to resize · double-click to reset"
+          />
         </aside>
         <div className="scrim" onClick={() => setSidebar(false)} />
         <main className="workspace">{children}</main>
