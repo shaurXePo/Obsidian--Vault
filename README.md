@@ -107,15 +107,17 @@ Long papers are read up to their first 120,000 characters (about 30k tokens). Sc
 | Model | id | Notes |
 |---|---|---|
 | Nemotron 3 Ultra 550B | `nvidia/nemotron-3-ultra-550b-a55b:free` | default · largest · 1M context |
+| Muse Glimmer 1.5 30B (Meta) | `meta/muse-glimmer-1.5:free` | best free model under 100B · dense 30B · 1M context |
 | GLM 5.3 | `z-ai/glm-5.3:free` | strong all-rounder · 1M context |
 | Nemotron 3.5 Super | `nvidia/nemotron-3.5-super-vl:free` | 1M context |
 | Gemma 4 31B / 26B A4B | `google/gemma-4-31b-it:free`, `google/gemma-4-26b-a4b-it:free` | Google's open models · 26B is fast |
 | INTELLECT-4 | `prime-intellect/intellect-4:free` | 1M context |
 | Nemotron 3.5 Lightning · Nemotron 3 Nano 30B | `…-lightning:free`, `…-nano-omni-30b-a3b-reasoning:free` | fast, for short papers |
+| Flint 1.1 40B | `recursive/flint-v1.1:free` | 2.5B active · fast · 262K context |
 | Auto | `openrouter/free` | OpenRouter picks whichever free model is up |
 | **+ every other free model** | live from OpenRouter's catalogue | appears in the picker by itself, refreshed every 6 h |
 
-**Paid on OpenRouter** (needs the visitor's own OpenRouter account): GPT-OSS 120B / 20B, Nemotron 3 Ultra,
+**Paid on OpenRouter** (needs the visitor's own OpenRouter account): Qwen 4 35B A3B, Qwen 3.8 27B, Muse Glimmer 1.5, Inkling 2 Mini (cheap, 10–100B), GPT-OSS 120B / 20B, Nemotron 3 Ultra,
 DeepSeek V4 Pro / V4.1 Flash, Kimi K3.1 Pro / K3 / K3.2 Flash, Qwen 4 Max, Qwen 3.8 Max Prime, GLM 5.4 / 5.3, Amazon Ergo, Amazon Nova 2 Lite, Claude Sonnet / Opus 5.5.
 (OpenRouter withdrew free GPT-OSS 120B and 20B in late 2026; the paid ones still work.)
 
@@ -127,7 +129,7 @@ Backups are always free models, so a fallback never costs money.
 
 | Where | Cost | How |
 |---|---|---|
-| **On your computer** | free, private | Install Ollama, `ollama pull gpt-oss:20b`, start it with `OLLAMA_ORIGINS=<site address> ollama serve`, then **Connect** on `/connect`. The browser talks to your Ollama directly; the site only builds the prompt. Reads up to 60,000 characters of a paper (32k-token window). |
+| **On your computer** | free, private | Install Ollama, `ollama pull qwen4:35b-a3b` (≈24 GB) or `gpt-oss:20b` (16 GB), start it with `OLLAMA_ORIGINS=<site address> ollama serve`, then **Connect** on `/connect`. The browser talks to your Ollama directly; the site only builds the prompt. Reads up to 60,000 characters of a paper (32k-token window). |
 | **Ollama Cloud** | billed per token by Ollama | Paste an API key from ollama.com/settings/keys: GPT-OSS 120B, DeepSeek V4, Kimi K3, GLM 5.3, Nemotron 3 Ultra, Gemma 4 and the rest of Ollama's cloud list. |
 | **Self-hosted site** | free | Running ResearchMind yourself? Set `OLLAMA_BASE_URL=http://localhost:11434/v1` and the server uses your Ollama for everyone. |
 

@@ -64,7 +64,7 @@ export function ConnectAI({ server }: { server: { openrouter: boolean; claude: b
             {keys.openrouter ? "Your account" : server.openrouter ? "Site’s key" : "Not connected"}
           </span>
         </div>
-        <p className="muted">Nine free models (Nemotron 3 Ultra 550B, GLM 5.3, Gemma 4, INTELLECT-4 and more), every other free model OpenRouter lists today, and paid ones like GPT-OSS 120B, DeepSeek V4, Kimi K3 and Claude. If a model is down, the next free one answers. Free models cost nothing; paid use is billed to your OpenRouter account.</p>
+        <p className="muted">Eleven free models (Nemotron 3 Ultra 550B, Meta’s Muse Glimmer 1.5, GLM 5.3, Gemma 4, Flint 1.1 and more), every other free model OpenRouter lists today, and paid ones like GPT-OSS 120B, DeepSeek V4, Kimi K3 and Claude. If a model is down, the next free one answers. Free models cost nothing; paid use is billed to your OpenRouter account.</p>
         {keys.openrouter ? (
           <div className="connect-row">
             <code>{mask(keys.openrouter)}</code>
@@ -164,7 +164,7 @@ export function ConnectAI({ server }: { server: { openrouter: boolean; claude: b
         ) : (
           <>
             <ol className="muted small steps">
-              <li><span>Install Ollama from ollama.com, then pull a model: <code>ollama pull gpt-oss:20b</code></span></li>
+              <li><span>Install Ollama from ollama.com, then pull a model: <code>ollama pull qwen4:35b-a3b</code> (about 24 GB of memory; strongest under 100B) or <code>ollama pull gpt-oss:20b</code> (16 GB)</span></li>
               <li><span>
                 Let this site reach it. Quit Ollama, then start it with <code>OLLAMA_ORIGINS={origin} ollama serve</code>
                 {" "}(Windows: <code>setx OLLAMA_ORIGINS {origin}</code>, then restart Ollama).

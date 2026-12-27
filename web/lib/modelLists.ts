@@ -22,6 +22,7 @@ const paid = (id: string, label: string): ModelOption => ({ id, label, group: PA
 /** ":free" endpoints cost nothing but are rate limited, and their providers may log prompts. */
 export const OPENROUTER_FREE_MODELS: ModelOption[] = [
   free("nvidia/nemotron-3-ultra-550b-a55b:free", "Nemotron 3 Ultra 550B"),
+  free("meta/muse-glimmer-1.5:free", "Muse Glimmer 1.5 30B (Meta)"),
   free("z-ai/glm-5.3:free", "GLM 5.3"),
   free("nvidia/nemotron-3.5-super-vl:free", "Nemotron 3.5 Super"),
   free("google/gemma-4-31b-it:free", "Gemma 4 31B"),
@@ -29,6 +30,7 @@ export const OPENROUTER_FREE_MODELS: ModelOption[] = [
   free("nvidia/nemotron-3.5-lightning:free", "Nemotron 3.5 Lightning (fast)"),
   free("google/gemma-4-26b-a4b-it:free", "Gemma 4 26B A4B (fast)"),
   free("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "Nemotron 3 Nano 30B (fast)"),
+  free("recursive/flint-v1.1:free", "Flint 1.1 40B (fast)"),
   free(FREE_ROUTER, "Auto: any free model that's up"),
 ];
 
@@ -46,6 +48,11 @@ export const OPENROUTER_PAID_MODELS: ModelOption[] = [
   paid("qwen/qwen3.8-max-prime", "Qwen 3.8 Max Prime"),
   paid("z-ai/glm-5.4", "GLM 5.4"),
   paid("z-ai/glm-5.3", "GLM 5.3"),
+  // Strong open-weight models of 10–100B parameters (cheap to run)
+  paid("qwen/qwen4-35b-a3b", "Qwen 4 35B A3B"),
+  paid("qwen/qwen3.8-27b", "Qwen 3.8 27B"),
+  paid("meta/muse-glimmer-1.5", "Muse Glimmer 1.5 30B"),
+  paid("thinkingmachines/inkling-2-mini", "Inkling 2 Mini 26B"),
   paid("amazon/ergo-1.0", "Amazon Ergo"),
   paid("amazon/nova-2-lite-v1", "Amazon Nova 2 Lite"),
   paid("anthropic/claude-sonnet-5.5", "Claude Sonnet 5.5"),
