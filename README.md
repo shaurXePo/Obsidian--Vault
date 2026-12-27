@@ -116,7 +116,7 @@ Long papers are read up to their first 120,000 characters (about 30k tokens). Sc
 | **+ every other free model** | live from OpenRouter's catalogue | appears in the picker by itself, refreshed every 6 h |
 
 **Paid on OpenRouter** (needs the visitor's own OpenRouter account): GPT-OSS 120B / 20B, Nemotron 3 Ultra,
-DeepSeek V4 Pro / V4.1 Flash, Kimi K3, GLM 5.3, Qwen 3.7 Max, Amazon Ergo, Amazon Nova 2 Lite, Claude Sonnet / Opus 5.5.
+DeepSeek V4 Pro / V4.1 Flash, Kimi K3.1 Pro / K3 / K3.2 Flash, Qwen 4 Max, Qwen 3.8 Max Prime, GLM 5.4 / 5.3, Amazon Ergo, Amazon Nova 2 Lite, Claude Sonnet / Opus 5.5.
 (OpenRouter withdrew free GPT-OSS 120B and 20B in late 2026; the paid ones still work.)
 
 **🛟 Automatic backup:** if the chosen model is down, rate limited or withdrawn before it starts answering,

@@ -36,11 +36,16 @@ export const OPENROUTER_PAID_MODELS: ModelOption[] = [
   paid("openai/gpt-oss-120b", "GPT-OSS 120B"),
   paid("openai/gpt-oss-20b", "GPT-OSS 20B"),
   paid("nvidia/nemotron-3-ultra-550b-a55b", "Nemotron 3 Ultra 550B"),
+  // Chinese frontier models (OpenRouter catalogue, Dec 2026)
   paid("deepseek/deepseek-v4-pro", "DeepSeek V4 Pro"),
-  paid("deepseek/deepseek-v4.1-flash", "DeepSeek V4.1 Flash"),
+  paid("deepseek/deepseek-v4.1-flash-1214", "DeepSeek V4.1 Flash (Dec)"),
+  paid("moonshotai/kimi-k3.1-pro", "Kimi K3.1 Pro"),
   paid("moonshotai/kimi-k3", "Kimi K3"),
+  paid("moonshotai/kimi-k3.2-flash", "Kimi K3.2 Flash"),
+  paid("qwen/qwen4-max-20261115", "Qwen 4 Max"),
+  paid("qwen/qwen3.8-max-prime", "Qwen 3.8 Max Prime"),
+  paid("z-ai/glm-5.4", "GLM 5.4"),
   paid("z-ai/glm-5.3", "GLM 5.3"),
-  paid("qwen/qwen3.7-max", "Qwen 3.7 Max"),
   paid("amazon/ergo-1.0", "Amazon Ergo"),
   paid("amazon/nova-2-lite-v1", "Amazon Nova 2 Lite"),
   paid("anthropic/claude-sonnet-5.5", "Claude Sonnet 5.5"),
@@ -78,7 +83,7 @@ const OLLAMA_LABELS: Record<string, string> = {
 };
 
 /** Used when Ollama's live list can't be fetched. */
-export const OLLAMA_CLOUD_DEFAULTS = ["gpt-oss:120b", "gpt-oss:20b", "deepseek-v4.1-flash", "kimi-k3", "glm-5.3", "nemotron-3-ultra", "gemma4:31b"];
+export const OLLAMA_CLOUD_DEFAULTS = ["gpt-oss:120b", "gpt-oss:20b", "deepseek-v4.1-flash", "deepseek-v4-pro:0813", "kimi-k3", "glm-5.3", "minimax-m3", "nemotron-3-ultra", "gemma4:31b"];
 
 export const ollamaLabel = (name: string) => OLLAMA_LABELS[name] ?? name;
 
