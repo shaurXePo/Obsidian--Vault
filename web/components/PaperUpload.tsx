@@ -7,6 +7,9 @@ import type { Effort, IngestEvent, ModelOption } from "@/lib/types";
 import { ModelPicker } from "./ModelPicker";
 import Link from "next/link";
 import { keyHeaders, useAvailableModels } from "@/lib/userKeys";
+import { streamLocalOllama } from "@/lib/localOllama";
+import { isLocalModel } from "@/lib/modelLists";
+import type { ChatMessage } from "@/lib/sse";
 
 const MAX_FILE_MB = 40;
 
@@ -44,6 +47,46 @@ export function PaperUpload({ models: serverModels }: { models: ModelOption[] })
     setLines([]);
   }
 
+  function finish(done: { title: string; path: string }) {
+    log("done", `Mapped “${done.title}”. Opening it…`);
+    document.cookie = `rm_rev=${Date.now()}; Path=/; SameSite=Lax; Max-Age=31536000`; // fresh paper list on the next page
+    setFile(null);
+    router.push(noteHref(done.path));
+    router.refresh();
+  }
+
+  /** Your own Ollama maps the paper; the site writes the prompt and saves the result. */
+  async function mapWithLocalOllama(text: string, pages: number | null, signal: AbortSignal) {
+    const post = async (extra: object) => {
+      const res = await fetch("/api/papers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fileName: file!.name, text, pages, model, effort, ...extra }),
+        signal,
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`);
+      return body;
+    };
+    const prep = (await post({ prepare: true })) as { messages: ChatMessage[]; notice: string | null };
+    if (prep.notice) log("notice", prep.notice);
+    log("status", `Asking ${model.slice(6)} on your computer to map the paper… (local models can take several minutes)`);
+    let reply = "";
+    let thinking = false;
+    for await (const chunk of streamLocalOllama({ model, messages: prep.messages, effort, json: true, signal })) {
+      if (chunk.type === "reasoning" && !thinking) {
+        thinking = true;
+        log("status", "Your model is reading and reasoning…");
+      } else if (chunk.type === "text") {
+        if (!reply) log("status", "Writing the graph…");
+        reply += chunk.text;
+        if (reply.length % 400 < chunk.text.length) setWritten(reply.length);
+      } else if (chunk.type === "finish" && chunk.reason === "length") log("notice", "The model ran out of room; trying to use what it wrote.");
+    }
+    log("status", "Checking the result…");
+    return (await post({ reply })) as { title: string; path: string };
+  }
+
   async function start() {
     if (!file || busy) return;
     setBusy(true);
@@ -56,6 +99,11 @@ export function PaperUpload({ models: serverModels }: { models: ModelOption[] })
       const { text, pages } = await readFileText(file);
       if (text.trim().length < 500) throw new Error("Found almost no text. Is this a scanned PDF? Those are images, with no text to read.");
       log("status", `Read ${pages ? `${pages} pages, ` : ""}${text.length.toLocaleString("en")} characters.`);
+      if (isLocalModel(model)) {
+        const done = await mapWithLocalOllama(text, pages, controller.signal);
+        finish(done);
+        return;
+      }
       const res = await fetch("/api/papers", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...keyHeaders() },
@@ -85,11 +133,7 @@ export function PaperUpload({ models: serverModels }: { models: ModelOption[] })
         }
       }
       if (!done) throw new Error("The connection closed before the paper was saved. Try again.");
-      log("done", `Mapped “${done.title}”. Opening it…`);
-      document.cookie = `rm_rev=${Date.now()}; Path=/; SameSite=Lax; Max-Age=31536000`; // fresh paper list on the next page
-      setFile(null);
-      router.push(noteHref(done.path));
-      router.refresh();
+      finish(done);
     } catch (err) {
       if (!controller.signal.aborted) log("error", err instanceof Error ? err.message : String(err));
       else log("notice", "Stopped.");
@@ -145,7 +189,7 @@ export function PaperUpload({ models: serverModels }: { models: ModelOption[] })
       </div>
       {!models.length && (
         <p className="notice">
-          Connect an AI to map papers: <Link href="/connect">sign in with OpenRouter or add a Claude key →</Link>
+          Connect an AI to map papers: <Link href="/connect">sign in with OpenRouter, run Ollama, or add a Claude key →</Link>
         </p>
       )}
       {!!lines.length && (

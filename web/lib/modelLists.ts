@@ -1,21 +1,93 @@
 // Model lists shared by server and browser (no server-only imports here).
+// OpenRouter's free endpoints come and go (it withdrew free GPT-OSS 120B and 20B in late 2026),
+// so this list is only the starting point: /api/models adds every free model OpenRouter lists
+// today, and a model that is down or rate limited hands over to the next free one (lib/fallback.ts).
 import type { ModelOption } from "./types";
 
-/** OpenRouter models. ":free" endpoints cost nothing but are rate limited, and the provider may log prompts. */
-export const OPENROUTER_MODELS: ModelOption[] = [
-  // OpenRouter withdrew the free GPT-OSS 120B endpoint (Dec 2026): only the paid one is listed.
-  { id: "nvidia/nemotron-3-ultra-550b-a55b:free", label: "Nemotron 3 Ultra 550B (free)" },
-  { id: "openai/gpt-oss-20b:free", label: "GPT-OSS 20B (free)" },
-  { id: "openai/gpt-oss-120b", label: "GPT-OSS 120B" },
-  { id: "nvidia/nemotron-3-ultra-550b-a55b", label: "Nemotron 3 Ultra 550B" },
-  { id: "openai/gpt-oss-20b", label: "GPT-OSS 20B" },
-  { id: "amazon/ergo-1.0", label: "Amazon Ergo" },
-  { id: "anthropic/claude-sonnet-5.5", label: "Claude Sonnet 5.5 (via OpenRouter)" },
-  { id: "anthropic/claude-opus-5.5", label: "Claude Opus 5.5 (via OpenRouter)" },
+export const FREE_GROUP = "Free · OpenRouter";
+export const PAID_GROUP = "Paid · OpenRouter";
+export const LIVE_GROUP = "More free models (live from OpenRouter)";
+export const CLAUDE_GROUP = "Claude · Anthropic API";
+export const OLLAMA_CLOUD_GROUP = "Ollama Cloud";
+export const OLLAMA_LOCAL_GROUP = "Ollama · on this computer (free)";
+
+/** OpenRouter's router that sends each request to whichever free model is up. */
+export const FREE_ROUTER = "openrouter/free";
+
+const free = (id: string, label: string): ModelOption => ({ id, label, group: FREE_GROUP, free: true });
+const paid = (id: string, label: string): ModelOption => ({ id, label, group: PAID_GROUP });
+
+/** ":free" endpoints cost nothing but are rate limited, and their providers may log prompts. */
+export const OPENROUTER_FREE_MODELS: ModelOption[] = [
+  free("nvidia/nemotron-3-ultra-550b-a55b:free", "Nemotron 3 Ultra 550B"),
+  free("z-ai/glm-5.3:free", "GLM 5.3"),
+  free("nvidia/nemotron-3.5-super-vl:free", "Nemotron 3.5 Super"),
+  free("google/gemma-4-31b-it:free", "Gemma 4 31B"),
+  free("prime-intellect/intellect-4:free", "INTELLECT-4"),
+  free("nvidia/nemotron-3.5-lightning:free", "Nemotron 3.5 Lightning (fast)"),
+  free("google/gemma-4-26b-a4b-it:free", "Gemma 4 26B A4B (fast)"),
+  free("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "Nemotron 3 Nano 30B (fast)"),
+  free(FREE_ROUTER, "Auto: any free model that's up"),
 ];
+
+export const OPENROUTER_PAID_MODELS: ModelOption[] = [
+  paid("openai/gpt-oss-120b", "GPT-OSS 120B"),
+  paid("openai/gpt-oss-20b", "GPT-OSS 20B"),
+  paid("nvidia/nemotron-3-ultra-550b-a55b", "Nemotron 3 Ultra 550B"),
+  paid("deepseek/deepseek-v4-pro", "DeepSeek V4 Pro"),
+  paid("deepseek/deepseek-v4.1-flash", "DeepSeek V4.1 Flash"),
+  paid("moonshotai/kimi-k3", "Kimi K3"),
+  paid("z-ai/glm-5.3", "GLM 5.3"),
+  paid("qwen/qwen3.7-max", "Qwen 3.7 Max"),
+  paid("amazon/ergo-1.0", "Amazon Ergo"),
+  paid("amazon/nova-2-lite-v1", "Amazon Nova 2 Lite"),
+  paid("anthropic/claude-sonnet-5.5", "Claude Sonnet 5.5"),
+  paid("anthropic/claude-opus-5.5", "Claude Opus 5.5"),
+];
+
+export const OPENROUTER_MODELS: ModelOption[] = [...OPENROUTER_FREE_MODELS, ...OPENROUTER_PAID_MODELS];
 
 /** Claude straight from the Anthropic API. */
 export const CLAUDE_MODELS: ModelOption[] = [
-  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5" },
-  { id: "claude-opus-5-5", label: "Claude Opus 5.5" },
+  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", group: CLAUDE_GROUP },
+  { id: "claude-opus-5-5", label: "Claude Opus 5.5", group: CLAUDE_GROUP },
 ];
+
+/* ---------- Ollama ---------- */
+
+/** Ollama Cloud models are "ollama:<name>"; models on the visitor's own computer are "local:<name>". */
+export const OLLAMA_PREFIX = "ollama:";
+export const LOCAL_PREFIX = "local:";
+export const isOllamaCloudModel = (id: string) => id.startsWith(OLLAMA_PREFIX) && /^[\w.:/-]{1,120}$/.test(id.slice(OLLAMA_PREFIX.length));
+export const isLocalModel = (id: string) => id.startsWith(LOCAL_PREFIX);
+
+const OLLAMA_LABELS: Record<string, string> = {
+  "gpt-oss:120b": "GPT-OSS 120B",
+  "gpt-oss:20b": "GPT-OSS 20B",
+  "deepseek-v4.1-flash": "DeepSeek V4.1 Flash",
+  "deepseek-v4-pro:0813": "DeepSeek V4 Pro",
+  "kimi-k3": "Kimi K3",
+  "glm-5.3": "GLM 5.3",
+  "nemotron-3-ultra": "Nemotron 3 Ultra",
+  "nemotron-3-super": "Nemotron 3 Super",
+  "mistral-large-4": "Mistral Large 4",
+  "minimax-m3": "MiniMax M3",
+  "gemma4:31b": "Gemma 4 31B",
+};
+
+/** Used when Ollama's live list can't be fetched. */
+export const OLLAMA_CLOUD_DEFAULTS = ["gpt-oss:120b", "gpt-oss:20b", "deepseek-v4.1-flash", "kimi-k3", "glm-5.3", "nemotron-3-ultra", "gemma4:31b"];
+
+export const ollamaLabel = (name: string) => OLLAMA_LABELS[name] ?? name;
+
+export const ollamaCloudOption = (name: string): ModelOption => ({ id: OLLAMA_PREFIX + name, label: ollamaLabel(name), group: OLLAMA_CLOUD_GROUP });
+export const localOption = (name: string): ModelOption => ({ id: LOCAL_PREFIX + name, label: name, group: OLLAMA_LOCAL_GROUP, free: true });
+
+/** A label for any model id, for notices and the paper's "mapped by" line. */
+export function labelFor(id: string, extra: ModelOption[] = []): string {
+  const m = [...extra, ...OPENROUTER_MODELS, ...CLAUDE_MODELS].find((x) => x.id === id);
+  if (m) return m.label + (m.free && m.group === FREE_GROUP ? " (free)" : "");
+  if (isOllamaCloudModel(id)) return `${ollamaLabel(id.slice(OLLAMA_PREFIX.length))} (Ollama Cloud)`;
+  if (isLocalModel(id)) return `${id.slice(LOCAL_PREFIX.length)} (your Ollama)`;
+  return id;
+}

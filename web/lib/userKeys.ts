@@ -2,17 +2,25 @@
 // AI keys a visitor connects: kept in their own browser (localStorage), sent with each AI request
 // in a header, used by this site's server for that one request and never stored there.
 import { useEffect, useState } from "react";
-import { CLAUDE_MODELS, OPENROUTER_MODELS } from "./modelLists";
+import { getLocalOllama, LOCAL_EVENT, type LocalOllama } from "./localOllama";
+import { CLAUDE_MODELS, OPENROUTER_MODELS, OPENROUTER_PAID_MODELS, localOption } from "./modelLists";
 import type { ModelOption } from "./types";
 
 const OR_KEY = "researchmind-openrouter-key";
 const ANTHROPIC_KEY = "researchmind-anthropic-key";
-const EVENT = "researchmind-keys";
+const OLLAMA_KEY = "researchmind-ollama-key";
+const EVENT = LOCAL_EVENT;
 
 export interface UserKeys {
   openrouter: string | null;
   anthropic: string | null;
+  /** An Ollama Cloud API key. */
+  ollama: string | null;
+  /** Ollama on this computer, if connected. */
+  local: LocalOllama | null;
 }
+
+const STORE: Record<"openrouter" | "anthropic" | "ollama", string> = { openrouter: OR_KEY, anthropic: ANTHROPIC_KEY, ollama: OLLAMA_KEY };
 
 const read = (k: string) => {
   try {
@@ -23,14 +31,13 @@ const read = (k: string) => {
 };
 
 export function getUserKeys(): UserKeys {
-  return { openrouter: read(OR_KEY), anthropic: read(ANTHROPIC_KEY) };
+  return { openrouter: read(OR_KEY), anthropic: read(ANTHROPIC_KEY), ollama: read(OLLAMA_KEY), local: getLocalOllama() };
 }
 
-export function setUserKey(which: keyof UserKeys, value: string | null) {
+export function setUserKey(which: "openrouter" | "anthropic" | "ollama", value: string | null) {
   try {
-    const k = which === "openrouter" ? OR_KEY : ANTHROPIC_KEY;
-    if (value) localStorage.setItem(k, value.trim());
-    else localStorage.removeItem(k);
+    if (value) localStorage.setItem(STORE[which], value.trim());
+    else localStorage.removeItem(STORE[which]);
   } catch {
     // storage blocked: the key lasts until the page closes at most
   }
@@ -42,11 +49,14 @@ export function keyHeaders(): Record<string, string> {
   return {
     ...(keys.openrouter ? { "x-user-openrouter-key": keys.openrouter } : {}),
     ...(keys.anthropic ? { "x-user-anthropic-key": keys.anthropic } : {}),
+    ...(keys.ollama ? { "x-user-ollama-key": keys.ollama } : {}),
   };
 }
 
+const EMPTY: UserKeys = { openrouter: null, anthropic: null, ollama: null, local: null };
+
 export function useUserKeys(): UserKeys {
-  const [keys, setKeys] = useState<UserKeys>({ openrouter: null, anthropic: null });
+  const [keys, setKeys] = useState<UserKeys>(EMPTY);
   useEffect(() => {
     const update = () => setKeys(getUserKeys());
     update();
@@ -60,10 +70,51 @@ export function useUserKeys(): UserKeys {
   return keys;
 }
 
-/** The server's models plus whatever the visitor's own keys unlock, without duplicates. */
+/* ---------- models that change over time (/api/models) ---------- */
+
+interface LiveModels {
+  openrouterFree: ModelOption[];
+  ollama: ModelOption[];
+  server: { openrouter: boolean; ollama: boolean };
+}
+
+let live: Promise<LiveModels> | null = null;
+const NO_LIVE: LiveModels = { openrouterFree: [], ollama: [], server: { openrouter: false, ollama: false } };
+
+function fetchLive(): Promise<LiveModels> {
+  live ??= fetch("/api/models")
+    .then((r) => (r.ok ? (r.json() as Promise<LiveModels>) : NO_LIVE))
+    .catch(() => NO_LIVE);
+  return live;
+}
+
+export function useLiveModels(): LiveModels {
+  const [value, setValue] = useState<LiveModels>(NO_LIVE);
+  useEffect(() => {
+    let on = true;
+    fetchLive().then((v) => on && setValue(v));
+    return () => {
+      on = false;
+    };
+  }, []);
+  return value;
+}
+
+/** The server's models plus whatever the visitor's own connections unlock, without duplicates. */
 export function useAvailableModels(serverModels: ModelOption[]): ModelOption[] {
   const keys = useUserKeys();
-  const all = [...serverModels, ...(keys.openrouter ? OPENROUTER_MODELS : []), ...(keys.anthropic ? CLAUDE_MODELS : [])];
+  const liveModels = useLiveModels();
+  const openrouter = keys.openrouter || liveModels.server.openrouter;
+  const all = [
+    ...serverModels,
+    ...(keys.local ? keys.local.models.map(localOption) : []),
+    ...(keys.openrouter ? OPENROUTER_MODELS : []),
+    // Shown so people know they exist; they run once the visitor connects their own OpenRouter account.
+    ...(!keys.openrouter && liveModels.server.openrouter ? OPENROUTER_PAID_MODELS.map((m) => ({ ...m, group: "Paid · OpenRouter (connect your account)" })) : []),
+    ...(openrouter ? liveModels.openrouterFree : []),
+    ...(keys.ollama || liveModels.server.ollama ? liveModels.ollama : []),
+    ...(keys.anthropic ? CLAUDE_MODELS : []),
+  ];
   return all.filter((m, i) => all.findIndex((x) => x.id === m.id) === i);
 }
 

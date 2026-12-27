@@ -147,6 +147,10 @@ export interface Paper extends PaperExtract {
 export interface ModelOption {
   id: string;
   label: string;
+  /** Heading the model sits under in the picker, e.g. "Free · OpenRouter". */
+  group?: string;
+  /** Costs nothing to run (OpenRouter ":free" endpoints, Ollama on your own computer). */
+  free?: boolean;
 }
 
 /** How hard the model thinks. "extra" = high reasoning effort with a bigger token budget. */

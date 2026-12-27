@@ -7,9 +7,11 @@ import { cookies } from "next/headers";
 import { vaultNotes } from "@/lib/brain";
 import { REV_COOKIE, VISITOR_COOKIE, isPublic, isVisitorId, revCookie } from "@/lib/mode";
 import { MAX_PAPER_CHARS, extractJson, ingestMessages, paperId, toExtract } from "@/lib/ingest";
+import { withFallback } from "@/lib/fallback";
+import { isLocalModel, labelFor } from "@/lib/modelLists";
+import { streamOllama } from "@/lib/ollama";
 import { OpenRouterError, openRouterModels, pickEffort, streamChat } from "@/lib/openrouter";
-import { routeFor } from "@/lib/route";
-import { CLAUDE_MODELS } from "@/lib/claude";
+import { fallbackChain, routeFor } from "@/lib/route";
 import { paperPath } from "@/lib/paperNotes";
 import { StoreError, deletePaper, listPapers, savePaper, storeKind } from "@/lib/papers";
 import type { IngestEvent, Paper } from "@/lib/types";
@@ -17,6 +19,9 @@ import type { IngestEvent, Paper } from "@/lib/types";
 export const runtime = "nodejs";
 // Big reasoning models can take a few minutes on a whole paper. Vercel Hobby allows up to 300 s.
 export const maxDuration = 300;
+
+/** Ollama on a visitor's computer reads less of a paper, to fit the 32k-token window we ask for there. */
+const LOCAL_PAPER_CHARS = 60_000;
 
 /** Whose papers: the visitor's own in public mode, the site's otherwise. null = no visitor cookie yet. */
 async function owner(): Promise<string | undefined | null> {
@@ -53,20 +58,31 @@ export async function POST(request: NextRequest) {
   if (storeKind() === "none") {
     return Response.json({ error: "Uploads need a database: in Vercel → Storage, add Upstash for Redis (free) to this project, then redeploy." }, { status: 503 });
   }
-  const body = (await request.json().catch(() => null)) as { fileName?: unknown; text?: unknown; pages?: unknown; model?: unknown; effort?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as {
+    fileName?: unknown;
+    text?: unknown;
+    pages?: unknown;
+    model?: unknown;
+    effort?: unknown;
+    /** Local Ollama, step 1: send back the prompt; the browser runs it on the visitor's Ollama. */
+    prepare?: unknown;
+    /** Local Ollama, step 2: what their model wrote, to check and save. */
+    reply?: unknown;
+  } | null;
   const fullText = typeof body?.text === "string" ? body.text.replace(/\u0000/g, "").trim() : "";
   const fileName = typeof body?.fileName === "string" ? body.fileName.slice(0, 200) : "paper.pdf";
   if (fullText.length < 500) {
     return Response.json({ error: "Not enough text in that file. Scanned PDFs (images of pages) have no text to read." }, { status: 400 });
   }
+  const vaultTitles = vaultNotes.map((n) => n.title);
+  if (typeof body?.model === "string" && isLocalModel(body.model)) return localStep(body.model, fullText, fileName, body, vaultTitles, who ?? undefined);
+
   const route = routeFor(body?.model, request.headers);
   if ("error" in route) return Response.json({ error: route.error }, { status: 503 });
-  const label = [...openRouterModels(), ...CLAUDE_MODELS].find((m) => m.id === route.model)?.label ?? route.model;
-  const model = { id: route.model, label };
+  const model = { id: route.model, label: labelFor(route.model, openRouterModels()) };
   const effort = pickEffort(body?.effort);
   const truncated = fullText.length > MAX_PAPER_CHARS;
   const text = truncated ? fullText.slice(0, MAX_PAPER_CHARS) : fullText;
-  const vaultTitles = vaultNotes.map((n) => n.title);
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream<Uint8Array>({
@@ -89,7 +105,20 @@ export async function POST(request: NextRequest) {
           const { stop } = await streamClaudeText({ apiKey: route.apiKey, model: route.model, system: system.content, user: user.content, effort, maxTokens: 24000, signal: request.signal, onText });
           if (stop === "max_tokens") send({ type: "notice", message: "The model ran out of room; trying to use what it wrote." });
         } else {
-          for await (const chunk of streamChat({ model: route.model, apiKey: route.apiKey, messages: [system, user], signal: request.signal, maxTokens: 24000, effort })) {
+          const stream = route.kind === "ollama" ? streamOllama : streamChat;
+          const chunks = withFallback(
+            fallbackChain(route),
+            (m) => stream({ model: m, apiKey: route.apiKey, messages: [system, user], signal: request.signal, maxTokens: 24000, effort }),
+            {
+              signal: request.signal,
+              onSwitch: (message, next) => {
+                send({ type: "notice", message });
+                model.id = next;
+                model.label = labelFor(next, openRouterModels());
+              },
+            },
+          );
+          for await (const chunk of chunks) {
             if (chunk.type === "reasoning" && !reasoning) {
               reasoning = true;
               send({ type: "status", message: `${model.label} is reading and reasoning…` });
@@ -127,4 +156,42 @@ export async function POST(request: NextRequest) {
   });
   // The cookie marks this browser's paper list as changed (the save happens during the stream).
   return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "Set-Cookie": revCookie() } });
+}
+
+/** Ollama on the visitor's own computer: step 1 returns the prompt, step 2 checks and saves the reply. */
+async function localStep(
+  modelId: string,
+  fullText: string,
+  fileName: string,
+  body: { pages?: unknown; prepare?: unknown; reply?: unknown },
+  vaultTitles: string[],
+  who: string | undefined,
+): Promise<Response> {
+  const truncated = fullText.length > LOCAL_PAPER_CHARS;
+  const text = truncated ? fullText.slice(0, LOCAL_PAPER_CHARS) : fullText;
+  if (body.prepare === true) {
+    return Response.json({
+      messages: ingestMessages(text, fileName, vaultTitles),
+      notice: truncated ? `Long paper: your model reads the first ${LOCAL_PAPER_CHARS.toLocaleString("en")} of ${fullText.length.toLocaleString("en")} characters.` : null,
+    });
+  }
+  if (typeof body.reply !== "string" || !body.reply.trim()) return Response.json({ error: "Your model sent back nothing." }, { status: 400 });
+  try {
+    const extract = toExtract(extractJson(body.reply.slice(0, 400_000)), fileName, vaultTitles);
+    const paper: Paper = {
+      ...extract,
+      id: paperId(extract.title),
+      uploaded: new Date().toISOString(),
+      model: modelId.slice(0, 120),
+      fileName,
+      pages: typeof body.pages === "number" ? body.pages : null,
+      chars: fullText.length,
+      truncated,
+    };
+    await savePaper(paper, who);
+    return Response.json({ id: paper.id, path: paperPath(paper), title: paper.title }, { headers: { "Set-Cookie": revCookie() } });
+  } catch (err) {
+    const message = err instanceof SyntaxError ? "Your model returned broken JSON. Try again or pick a larger model." : err instanceof Error ? err.message : "Couldn't save the paper.";
+    return Response.json({ error: message }, { status: 422 });
+  }
 }

@@ -38,7 +38,7 @@ already in your vault. Ideas shared by several papers become shared notes, so pa
 | 🕸️ **Knowledge graph** | Interactive force graph of notes, unwritten ideas and tags; hover to light up a neighbourhood |
 | 🔗 **Links like Obsidian** | `[[wikilinks]]`, `#tags`, backlinks, an outline, and *related notes* ranked with the reasons |
 | 🤖 **Ask (Graph RAG)** | Answers from your notes plus their graph neighbours, cited as clickable `[[links]]` |
-| 🎛️ **Model + effort** | GPT-OSS 120B / 20B, Nemotron 3 Ultra 550B, Amazon Ergo, Claude Sonnet / Opus · effort Low · Medium · High · Extra |
+| 🎛️ **Model + effort** | 9 free OpenRouter models + every new free one · paid GPT-OSS, DeepSeek, Kimi, Qwen, Ergo, Claude · Ollama (your computer or cloud) · automatic backup · effort Low · Medium · High · Extra |
 | 🔑 **Bring your own AI** | Visitors *Sign in with OpenRouter* or add a Claude API key, so it runs on their tokens |
 | 🔍 **Search & timeline** | BM25 full-text search with prefix matching · day-by-day timeline · `Ctrl K` quick switcher |
 | 🧩 **Claude MCP server** | The same vault as tools for Claude Code: search, read, related, path-finding, safe writes |
@@ -102,25 +102,48 @@ Long papers are read up to their first 120,000 characters (about 30k tokens). Sc
 
 ## 🤖 AI models & connect your own
 
-| Model | OpenRouter id | Notes |
-|---|---|---|
-| Nemotron 3 Ultra 550B | `nvidia/nemotron-3-ultra-550b-a55b:free` | default · free · largest · slower · NVIDIA logs free-endpoint prompts |
-| GPT-OSS 20B | `openai/gpt-oss-20b:free` | free · fastest · fine for short papers |
-| GPT-OSS 120B | `openai/gpt-oss-120b` | paid (low cost) · good balance; OpenRouter withdrew its free version |
-| Amazon Ergo | `amazon/ergo-1.0` | Amazon's open-weight reasoning model (1.1T MoE, 1M context) · paid |
-| Claude Sonnet / Opus 5.5 | `claude-sonnet-5-5`, `claude-opus-5-5` | direct, with a Claude API key (or via OpenRouter) |
+**Free on OpenRouter** (no credit needed; rate limited, and some providers log free-endpoint prompts):
 
-Drop `:free` for the paid versions (higher limits). Free endpoints come and go on OpenRouter; set `OPENROUTER_MODELS` to change the list without a code change. **Effort:** Low · Medium · High · Extra
-(Extra = Claude `xhigh`, or OpenRouter `high` with twice the token budget).
+| Model | id | Notes |
+|---|---|---|
+| Nemotron 3 Ultra 550B | `nvidia/nemotron-3-ultra-550b-a55b:free` | default · largest · 1M context |
+| GLM 5.3 | `z-ai/glm-5.3:free` | strong all-rounder · 1M context |
+| Nemotron 3.5 Super | `nvidia/nemotron-3.5-super-vl:free` | 1M context |
+| Gemma 4 31B / 26B A4B | `google/gemma-4-31b-it:free`, `google/gemma-4-26b-a4b-it:free` | Google's open models · 26B is fast |
+| INTELLECT-4 | `prime-intellect/intellect-4:free` | 1M context |
+| Nemotron 3.5 Lightning · Nemotron 3 Nano 30B | `…-lightning:free`, `…-nano-omni-30b-a3b-reasoning:free` | fast, for short papers |
+| Auto | `openrouter/free` | OpenRouter picks whichever free model is up |
+| **+ every other free model** | live from OpenRouter's catalogue | appears in the picker by itself, refreshed every 6 h |
+
+**Paid on OpenRouter** (needs the visitor's own OpenRouter account): GPT-OSS 120B / 20B, Nemotron 3 Ultra,
+DeepSeek V4 Pro / V4.1 Flash, Kimi K3, GLM 5.3, Qwen 3.7 Max, Amazon Ergo, Amazon Nova 2 Lite, Claude Sonnet / Opus 5.5.
+(OpenRouter withdrew free GPT-OSS 120B and 20B in late 2026; the paid ones still work.)
+
+**🛟 Automatic backup:** if the chosen model is down, rate limited or withdrawn before it starts answering,
+the next free model takes over (up to 4 tries, ending with `openrouter/free`) and the page says which one answered.
+Backups are always free models, so a fallback never costs money.
+
+**🦙 Ollama:**
+
+| Where | Cost | How |
+|---|---|---|
+| **On your computer** | free, private | Install Ollama, `ollama pull gpt-oss:20b`, start it with `OLLAMA_ORIGINS=<site address> ollama serve`, then **Connect** on `/connect`. The browser talks to your Ollama directly; the site only builds the prompt. Reads up to 60,000 characters of a paper (32k-token window). |
+| **Ollama Cloud** | billed per token by Ollama | Paste an API key from ollama.com/settings/keys: GPT-OSS 120B, DeepSeek V4, Kimi K3, GLM 5.3, Nemotron 3 Ultra, Gemma 4 and the rest of Ollama's cloud list. |
+| **Self-hosted site** | free | Running ResearchMind yourself? Set `OLLAMA_BASE_URL=http://localhost:11434/v1` and the server uses your Ollama for everyone. |
+
+**Claude direct:** `claude-sonnet-5-5`, `claude-opus-5-5` with a Claude API key.
+**Effort:** Low · Medium · High · Extra (Extra = Claude `xhigh`, or `high` with twice the token budget).
 
 **🔑 Connect AI (`/connect`):** visitors bring their own account, so it runs on *their* tokens:
 
 1. **Sign in with OpenRouter**: one click (OAuth PKCE); OpenRouter creates a key on their account. No key to copy.
 2. **Paste an OpenRouter key** (`sk-or-…`) instead, if they prefer.
-3. **Paste a Claude API key** (`sk-ant-…`, from the Claude Console). A Claude Pro / Max plan doesn't include API use.
+3. **Connect Ollama** on their own computer (free), or paste an **Ollama Cloud** key.
+4. **Paste a Claude API key** (`sk-ant-…`, from the Claude Console). A Claude Pro / Max plan doesn't include API use.
 
 Keys stay in the visitor's browser and travel to the server only with each request; they're never stored.
-The site's own `OPENROUTER_API_KEY` / `ANTHROPIC_API_KEY` is used only when a visitor hasn't connected anything.
+The site's own `OPENROUTER_API_KEY` / `ANTHROPIC_API_KEY` / `OLLAMA_API_KEY` is used only when a visitor hasn't connected anything,
+and the site's OpenRouter key runs free models only unless you set `OPENROUTER_ALLOW_PAID=1`.
 
 ## 🔌 Use it from Claude Code (MCP)
 
@@ -186,6 +209,7 @@ syncs it and deploys with the Vercel CLI). See [`web/.env.example`](web/.env.exa
 - [x] **Phase 1**: index, knowledge graph, MCP server, CLI
 - [x] **Phase 2**: web app: notes, graph, search, timeline, Ask (Graph RAG)
 - [x] **Phase 3**: paper upload → knowledge graph · OpenRouter models · effort levels · connect your own AI · public mode
+- [x] **Phase 4**: live free-model list · automatic model backup · Ollama (local and cloud)
 - [ ] **Phase 4**: semantic search, figure and table extraction, reading recommendations
 
 <div align="center"><sub>Built with Next.js, TypeScript, Python, NetworkX, SQLite FTS and Obsidian.</sub></div>

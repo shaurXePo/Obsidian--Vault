@@ -34,7 +34,7 @@ export function HomeAsk({ empty }: { empty: boolean }) {
         <ModelPicker models={models} model={model} effort={effort} onModel={setModel} onEffort={setEffort} />
       ) : (
         <p className="muted small" style={{ margin: "10px 0 0" }}>
-          No AI connected yet. <a href="/connect">Connect OpenRouter or Claude →</a>
+          No AI connected yet. <a href="/connect">Connect OpenRouter, Ollama or Claude →</a>
         </p>
       )}
     </section>

@@ -1,16 +1,26 @@
-// OpenRouter: one OpenAI-compatible API for many open models (Nemotron, GPT-OSS, …).
+// OpenRouter: one OpenAI-compatible API for many open models (Nemotron, GLM, Gemma, GPT-OSS, …).
 // Set OPENROUTER_API_KEY. Optional: OPENROUTER_MODEL (default model) and OPENROUTER_MODELS
 // ("id|Label,id|Label" — replaces the list people can pick from), OPENROUTER_BASE_URL (a proxy).
-import { OPENROUTER_MODELS } from "./modelLists";
+import { FREE_ROUTER, OPENROUTER_FREE_MODELS, OPENROUTER_MODELS } from "./modelLists";
+import { ProviderError, readChatStream, type ChatChunk, type ChatMessage } from "./sse";
 import type { Effort, ModelOption } from "./types";
 
-const API = `${(process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/+$/, "")}/chat/completions`;
+export { ProviderError as OpenRouterError, type ChatChunk, type ChatMessage };
+
+export const OPENROUTER_BASE = (process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/+$/, "");
 
 export const DEFAULT_MODELS = OPENROUTER_MODELS;
 
-/** Any OpenRouter model id, e.g. "openai/gpt-oss-20b:free". Users paying with their own key may pick any. */
+/** Any OpenRouter model id, e.g. "z-ai/glm-5.3:free". Users paying with their own key may pick any. */
 export const isOpenRouterModel = (id: string) => /^[a-z0-9][\w.-]*\/[\w.:-]+$/i.test(id);
 
+/** Free to run, so fine on the site's own key whatever the owner listed. */
+export const isFreeOpenRouterModel = (id: string) => isOpenRouterModel(id) && (id.endsWith(":free") || id === FREE_ROUTER);
+
+/**
+ * The models the site's own key runs: free ones, unless the owner lists models in OPENROUTER_MODELS
+ * or sets OPENROUTER_ALLOW_PAID=1. Visitors who connect their own OpenRouter account get them all.
+ */
 export function openRouterModels(): ModelOption[] {
   const custom = (process.env.OPENROUTER_MODELS ?? "")
     .split(",")
@@ -18,9 +28,9 @@ export function openRouterModels(): ModelOption[] {
     .filter(Boolean)
     .map((s) => {
       const [id, label] = s.split("|").map((x) => x.trim());
-      return { id, label: label || id.split("/").pop()! };
+      return { id, label: label || id.split("/").pop()!, free: isFreeOpenRouterModel(id) } as ModelOption;
     });
-  const list = custom.length ? custom : DEFAULT_MODELS;
+  const list = custom.length ? custom : process.env.OPENROUTER_ALLOW_PAID === "1" ? [...DEFAULT_MODELS] : [...OPENROUTER_FREE_MODELS];
   const preferred = process.env.OPENROUTER_MODEL?.trim();
   if (preferred && !list.some((m) => m.id === preferred)) list.unshift({ id: preferred, label: preferred.split("/").pop()! });
   return preferred ? [...list].sort((a, b) => (a.id === preferred ? -1 : b.id === preferred ? 1 : 0)) : list;
@@ -35,90 +45,99 @@ export function pickModel(requested: unknown): ModelOption {
   return models.find((m) => m.id === requested) ?? models[0];
 }
 
-export class OpenRouterError extends Error {
-  constructor(message: string, readonly status?: number) {
-    super(message);
-  }
-}
-
-export interface ChatMessage {
-  role: "system" | "user" | "assistant";
-  content: string;
-}
-
-export type ChatChunk = { type: "text"; text: string } | { type: "reasoning"; text: string } | { type: "finish"; reason: string | null };
-
 function explain(status: number, message: string): string {
-  if (status === 401) return "OpenRouter rejected the API key. Check OPENROUTER_API_KEY.";
-  if (status === 402) return "OpenRouter says the account is out of credit. Use a :free model or add credit.";
-  if (status === 429) return "This model is rate limited right now (free models have tight limits). Wait a minute or pick another model.";
+  if (status === 401) return "OpenRouter rejected the API key. Reconnect on the Connect AI page.";
+  if (status === 402) return "OpenRouter says the account is out of credit. Pick a free model or add credit.";
+  if (status === 404) return `OpenRouter doesn't serve this model right now: ${message}`;
+  if (status === 429) return "This model is rate limited right now (free models have tight limits).";
   return `OpenRouter error (${status}): ${message}`;
 }
 
-/** Streams a chat completion. Yields answer text, reasoning text and the finish reason. */
-export async function* streamChat(opts: {
+export interface StreamOptions {
   model: string;
   messages: ChatMessage[];
   signal?: AbortSignal;
   maxTokens?: number;
   json?: boolean;
   effort?: Effort;
-  /** A user's own key; falls back to OPENROUTER_API_KEY. */
   apiKey?: string | null;
-}): AsyncGenerator<ChatChunk> {
+}
+
+/** POSTs an OpenAI-style streaming chat completion and yields its chunks. */
+export async function* streamCompletions(
+  opts: StreamOptions & { url: string; headers: Record<string, string>; explain: (status: number, message: string) => string },
+): AsyncGenerator<ChatChunk> {
   const effort = opts.effort ?? "medium";
-  const maxTokens = (opts.maxTokens ?? 16000) * (effort === "extra" ? 2 : 1);
-  const key = opts.apiKey || process.env.OPENROUTER_API_KEY;
-  if (!key) throw new OpenRouterError("No OpenRouter key: connect OpenRouter on the Connect AI page, or set OPENROUTER_API_KEY on the server.");
-  const res = await fetch(API, {
+  const res = await fetch(opts.url, {
     method: "POST",
     signal: opts.signal,
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-      "X-Title": "ResearchMind",
-      ...(process.env.SITE_URL ? { "HTTP-Referer": process.env.SITE_URL } : {}),
-    },
+    headers: { "Content-Type": "application/json", ...opts.headers },
     body: JSON.stringify({
       model: opts.model,
       messages: opts.messages,
       stream: true,
-      max_tokens: maxTokens,
-      // OpenRouter passes this to reasoning models (GPT-OSS, Nemotron) and ignores it for others.
+      max_tokens: (opts.maxTokens ?? 16000) * (effort === "extra" ? 2 : 1),
+      // Reasoning models (GPT-OSS, Nemotron, …) use this; others ignore it.
       reasoning: { effort: effort === "extra" ? "high" : effort },
       ...(opts.json ? { response_format: { type: "json_object" } } : {}),
     }),
+  }).catch((err) => {
+    if (opts.signal?.aborted) throw err;
+    throw new ProviderError(opts.explain(503, err instanceof Error ? err.message : "network error"), 503);
   });
   if (!res.ok || !res.body) {
-    const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-    throw new OpenRouterError(explain(res.status, body.error?.message ?? res.statusText), res.status);
-  }
-  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += value;
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-    for (const line of lines) {
-      if (!line.startsWith("data:")) continue; // ": OPENROUTER PROCESSING" keep-alives and blank lines
-      const data = line.slice(5).trim();
-      if (data === "[DONE]") return;
-      let chunk: {
-        error?: { message?: string; code?: number };
-        choices?: { delta?: { content?: string | null; reasoning?: string | null }; finish_reason?: string | null }[];
-      };
-      try {
-        chunk = JSON.parse(data);
-      } catch {
-        continue;
-      }
-      if (chunk.error) throw new OpenRouterError(explain(chunk.error.code ?? 500, chunk.error.message ?? "stream error"), chunk.error.code);
-      const choice = chunk.choices?.[0];
-      if (choice?.delta?.reasoning) yield { type: "reasoning", text: choice.delta.reasoning };
-      if (choice?.delta?.content) yield { type: "text", text: choice.delta.content };
-      if (choice?.finish_reason) yield { type: "finish", reason: choice.finish_reason };
+    const text = await res.text().catch(() => "");
+    let message = res.statusText;
+    try {
+      const body = JSON.parse(text) as { error?: { message?: string } | string };
+      message = (typeof body.error === "string" ? body.error : body.error?.message) ?? message;
+    } catch {
+      if (text) message = text.slice(0, 200);
     }
+    throw new ProviderError(opts.explain(res.status, message), res.status);
+  }
+  yield* readChatStream(res.body, opts.explain);
+}
+
+/** Streams an OpenRouter chat completion: answer text, reasoning text and the finish reason. */
+export function streamChat(opts: StreamOptions): AsyncGenerator<ChatChunk> {
+  const key = opts.apiKey || process.env.OPENROUTER_API_KEY;
+  if (!key) throw new ProviderError("No OpenRouter key: connect OpenRouter on the Connect AI page, or set OPENROUTER_API_KEY on the server.");
+  return streamCompletions({
+    ...opts,
+    url: `${OPENROUTER_BASE}/chat/completions`,
+    explain,
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "X-Title": "ResearchMind",
+      ...(process.env.SITE_URL ? { "HTTP-Referer": process.env.SITE_URL } : {}),
+    },
+  });
+}
+
+/* ---------- today's free models, straight from OpenRouter ---------- */
+
+let liveCache: { at: number; models: ModelOption[] } | null = null;
+
+/** Every free OpenRouter model with room for a paper, cached for 6 hours. Empty if OpenRouter can't be reached. */
+export async function liveFreeModels(): Promise<ModelOption[]> {
+  if (liveCache && Date.now() - liveCache.at < 6 * 3600_000) return liveCache.models;
+  try {
+    const res = await fetch(`${OPENROUTER_BASE}/models`, { signal: AbortSignal.timeout(5000), cache: "no-store" });
+    if (!res.ok) throw new Error(String(res.status));
+    const body = (await res.json()) as { data?: { id: string; name?: string; context_length?: number; pricing?: { prompt?: string; completion?: string } }[] };
+    const models = (body.data ?? [])
+      // Only ":free" ids: the site's own key may run those whatever the owner listed (see lib/route.ts).
+      .filter((m) => isFreeOpenRouterModel(m.id) && m.pricing?.prompt === "0" && m.pricing?.completion === "0")
+      .filter((m) => (m.context_length ?? 0) >= 32_000 && !/guard|toolcall|embed|moderation/i.test(m.id))
+      .map((m) => ({
+        id: m.id,
+        label: (m.name ?? m.id).replace(/\s*\(free\)\s*$/i, "").replace(/^[^:]+:\s*/, ""),
+        free: true,
+      }));
+    liveCache = { at: Date.now(), models };
+    return models;
+  } catch {
+    return liveCache?.models ?? [];
   }
 }

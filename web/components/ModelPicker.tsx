@@ -10,6 +10,16 @@ const EFFORT_HINT: Record<Effort, string> = {
   extra: "High reasoning with twice the token budget; slowest",
 };
 
+/** Models by picker heading, in the order the headings first appear. */
+function groups(models: ModelOption[]): [string, ModelOption[]][] {
+  const out = new Map<string, ModelOption[]>();
+  for (const m of models) {
+    const g = m.group ?? "";
+    out.set(g, [...(out.get(g) ?? []), m]);
+  }
+  return [...out];
+}
+
 /** Model dropdown + reasoning effort, shown wherever the AI is used. */
 export function ModelPicker({
   models,
@@ -31,11 +41,23 @@ export function ModelPicker({
       <label className="mp-model">
         <span className="mp-label">Model</span>
         <select className="model-select" value={model} onChange={(e) => onModel(e.target.value)} disabled={disabled || models.length < 2}>
-          {models.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.label}
-            </option>
-          ))}
+          {groups(models).map(([group, list]) =>
+            group ? (
+              <optgroup key={group} label={group}>
+                {list.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </optgroup>
+            ) : (
+              list.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))
+            ),
+          )}
         </select>
       </label>
       <div className="mp-effort" role="radiogroup" aria-label="Reasoning effort">

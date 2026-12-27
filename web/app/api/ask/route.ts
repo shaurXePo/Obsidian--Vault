@@ -7,8 +7,10 @@ import type { NextRequest } from "next/server";
 import { aiProvider, type Provider } from "@/lib/ai";
 import { getBrain, toSources, type Retrieved } from "@/lib/brain";
 import { claudeError, streamClaudeText } from "@/lib/claude";
+import { withFallback } from "@/lib/fallback";
+import { streamOllama } from "@/lib/ollama";
 import { OpenRouterError, pickEffort, streamChat } from "@/lib/openrouter";
-import { routeFor } from "@/lib/route";
+import { fallbackChain, routeFor, type Route } from "@/lib/route";
 import type { Effort } from "@/lib/types";
 import type { AskEvent } from "@/lib/types";
 
@@ -16,6 +18,8 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MAX_CONTEXT_CHARS = 300_000;
+/** Ollama on a visitor's computer: a smaller context, so it fits the window we ask for there (32k tokens). */
+const LOCAL_CONTEXT_CHARS = 60_000;
 
 const SYSTEM_PROMPT = `You are ResearchMind, the assistant built into the owner's personal Obsidian vault — their second brain for study, projects and daily logs.
 
@@ -30,26 +34,26 @@ interface Turn {
   content: string;
 }
 
-function parseBody(body: unknown): { question: string; history: Turn[]; model: unknown; effort: Effort } | null {
+function parseBody(body: unknown): { question: string; history: Turn[]; model: unknown; effort: Effort; prepare: boolean } | null {
   if (!body || typeof body !== "object") return null;
-  const { question, history, model, effort } = body as { question?: unknown; history?: unknown; model?: unknown; effort?: unknown };
+  const { question, history, model, effort, prepare } = body as { question?: unknown; history?: unknown; model?: unknown; effort?: unknown; prepare?: unknown };
   if (typeof question !== "string" || !question.trim() || question.length > 4000) return null;
   const turns = Array.isArray(history) ? history : [];
   const clean = turns
     .filter((t): t is Turn => !!t && (t.role === "user" || t.role === "assistant") && typeof t.content === "string")
     .slice(-10)
     .map((t) => ({ role: t.role, content: t.content.slice(0, 8000) }));
-  return { question: question.trim(), history: clean, model, effort: pickEffort(effort) };
+  return { question: question.trim(), history: clean, model, effort: pickEffort(effort), prepare: prepare === true };
 }
 
 const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 /** Drops the lowest-ranked notes until the context fits; returns what was dropped. */
-function fit(items: Retrieved[]): { kept: Retrieved[]; dropped: Retrieved[] } {
+function fit(items: Retrieved[], max = MAX_CONTEXT_CHARS): { kept: Retrieved[]; dropped: Retrieved[] } {
   const kept = [...items];
   const dropped: Retrieved[] = [];
   const size = () => kept.reduce((s, r) => s + r.note.body.length, 0);
-  while (kept.length > 1 && size() > MAX_CONTEXT_CHARS) dropped.unshift(kept.pop()!);
+  while (kept.length > 1 && size() > max) dropped.unshift(kept.pop()!);
   return { kept, dropped };
 }
 
@@ -93,6 +97,7 @@ function errorMessage(err: unknown): string {
 }
 
 interface StreamArgs {
+  route?: Route;
   model: string;
   apiKey?: string;
   user: string;
@@ -136,17 +141,18 @@ async function streamGemini({ model, user, vaultMap, signal, send }: StreamArgs)
   else if (finish && finish !== FinishReason.STOP) send({ type: "notice", message: `Gemini stopped early (${finish}).` });
 }
 
-async function streamOpenRouter({ model, apiKey, user, vaultMap, effort, signal, send }: StreamArgs) {
+/** OpenRouter or Ollama Cloud, with backup models if the chosen one is down. */
+async function streamOpenAIStyle({ route, model, apiKey, user, vaultMap, effort, signal, send }: StreamArgs) {
   let finish: string | null = null;
-  for await (const chunk of streamChat({
-    model,
+  const messages = [
+    { role: "system" as const, content: `${SYSTEM_PROMPT}\n\n${vaultMap}` },
+    { role: "user" as const, content: user },
+  ];
+  const stream = route?.kind === "ollama" ? streamOllama : streamChat;
+  const chain = route ? fallbackChain(route) : [model];
+  for await (const chunk of withFallback(chain, (m) => stream({ model: m, signal, effort, apiKey, messages }), {
     signal,
-    effort,
-    apiKey,
-    messages: [
-      { role: "system", content: `${SYSTEM_PROMPT}\n\n${vaultMap}` },
-      { role: "user", content: user },
-    ],
+    onSwitch: (message) => send({ type: "notice", message }),
   })) {
     // Reasoning tokens are skipped: the page shows "Thinking…" until the answer starts.
     if (chunk.type === "text") send({ type: "text", text: chunk.text });
@@ -156,22 +162,37 @@ async function streamOpenRouter({ model, apiKey, user, vaultMap, effort, signal,
   else if (finish === "content_filter") send({ type: "notice", message: "The provider filtered this answer." });
 }
 
-const STREAMERS: Record<Provider["id"], (args: StreamArgs) => Promise<void>> = {
+const STREAMERS: Record<Provider["id"] | "ollama", (args: StreamArgs) => Promise<void>> = {
   claude: streamClaude,
   gemini: streamGemini,
-  openrouter: streamOpenRouter,
+  openrouter: streamOpenAIStyle,
+  ollama: streamOpenAIStyle,
 };
 
 export async function POST(request: NextRequest) {
   const parsed = parseBody(await request.json().catch(() => null));
   if (!parsed) return Response.json({ error: "Send {question, history?}." }, { status: 400 });
+
+  // Ollama on the visitor's own computer: hand the browser the prompt; it asks its Ollama itself.
+  if (parsed.prepare) {
+    const brain = await getBrain();
+    const { kept, dropped } = fit(brain.retrieve(parsed.question), LOCAL_CONTEXT_CHARS);
+    return Response.json({
+      sources: toSources(kept),
+      notices: dropped.length ? [`Left out to fit your model's context: ${dropped.map((d) => d.note.title).join(", ")}.`] : [],
+      messages: [
+        { role: "system", content: `${SYSTEM_PROMPT}\n\n${brain.vaultMap()}` },
+        { role: "user", content: userMessage(parsed.question, parsed.history, kept) },
+      ],
+    });
+  }
   // A model and key the user connected, or the server's own; Gemini only from the server.
   const route = routeFor(parsed.model, request.headers);
   const gemini = aiProvider()?.id === "gemini" && (!parsed.model || parsed.model === aiProvider()?.model) ? aiProvider() : null;
   if ("error" in route && !gemini) return Response.json({ error: route.error }, { status: 503 });
-  const providerId: Provider["id"] = "error" in route ? "gemini" : route.kind;
+  const providerId: Provider["id"] | "ollama" = "error" in route ? "gemini" : route.kind;
   const model = "error" in route ? gemini!.model : route.model;
-  const apiKey = "error" in route ? undefined : route.apiKey;
+  const apiKey = "error" in route ? undefined : (route.apiKey ?? undefined);
 
   const brain = await getBrain();
   const { kept, dropped } = fit(brain.retrieve(parsed.question));
@@ -186,7 +207,7 @@ export async function POST(request: NextRequest) {
         send({ type: "notice", message: `Left out to fit the context: ${dropped.map((d) => d.note.title).join(", ")}.` });
       }
       try {
-        await STREAMERS[providerId]({ model, apiKey, user, vaultMap: brain.vaultMap(), effort: parsed.effort, signal: request.signal, send });
+        await STREAMERS[providerId]({ route: "error" in route ? undefined : route, model, apiKey, user, vaultMap: brain.vaultMap(), effort: parsed.effort, signal: request.signal, send });
         send({ type: "done" });
       } catch (err) {
         if (!request.signal.aborted) send({ type: "error", message: errorMessage(err) });

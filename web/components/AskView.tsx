@@ -7,6 +7,9 @@ import { noteHref } from "@/lib/links";
 import type { AskEvent, Effort, Source } from "@/lib/types";
 import { ModelPicker } from "./ModelPicker";
 import { keyHeaders, useAvailableModels } from "@/lib/userKeys";
+import { streamLocalOllama } from "@/lib/localOllama";
+import { isLocalModel } from "@/lib/modelLists";
+import type { ChatMessage } from "@/lib/sse";
 import { Markdown } from "./Markdown";
 import { useNotes } from "./NotesContext";
 
@@ -62,6 +65,23 @@ export function AskView() {
     abort.current = controller;
 
     try {
+      if (isLocalModel(model)) {
+        // The site builds the prompt from your notes; your own Ollama writes the answer.
+        const res = await fetch("/api/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question, history, model, effort, prepare: true }),
+          signal: controller.signal,
+        });
+        const prep = (await res.json().catch(() => ({}))) as { sources?: Source[]; notices?: string[]; messages?: ChatMessage[]; error?: string };
+        if (!res.ok || !prep.messages) throw new Error(prep.error ?? `Request failed (${res.status})`);
+        update(index, (e) => ({ ...e, sources: prep.sources ?? [], notices: prep.notices ?? [] }));
+        for await (const chunk of streamLocalOllama({ model, messages: prep.messages, effort, signal: controller.signal })) {
+          if (chunk.type === "text") update(index, (e) => ({ ...e, answer: e.answer + chunk.text }));
+          else if (chunk.type === "finish" && chunk.reason === "length") update(index, (e) => ({ ...e, notices: [...e.notices, "The answer hit the length limit and was cut off."] }));
+        }
+        return;
+      }
       const res = await fetch("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...keyHeaders() },
@@ -122,7 +142,7 @@ export function AskView() {
             </p>
             {!models.length && (
               <p className="notice">
-                No AI is connected yet. <Link href="/connect">Connect OpenRouter or Claude →</Link>
+                No AI is connected yet. <Link href="/connect">Connect OpenRouter, Ollama or Claude →</Link>
               </p>
             )}
             <div className="suggestions">
