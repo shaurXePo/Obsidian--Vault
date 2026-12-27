@@ -22,7 +22,8 @@
     "rehype-katex": "^7.0.1",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
-    "unpdf": "^3.0.0"
+    "unpdf": "^3.0.0",
+    "d3-force-3d": "^3.0.6"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
