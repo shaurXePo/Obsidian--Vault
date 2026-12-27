@@ -116,7 +116,7 @@ export function useAvailableModels(serverModels: ModelOption[]): ModelOption[] {
     ...(keys.local ? keys.local.models.map(localOption) : []),
     ...(keys.openrouter ? OPENROUTER_MODELS : []),
     // Shown so people know they exist; they run once the visitor connects their own OpenRouter account.
-    ...(!keys.openrouter && liveModels.server.openrouter ? OPENROUTER_PAID_MODELS.map((m) => ({ ...m, group: "Paid · OpenRouter (connect your account)" })) : []),
+    ...(!keys.openrouter && liveModels.server.openrouter ? OPENROUTER_PAID_MODELS.map((m) => ({ ...m, group: `${m.group} · connect your account` })) : []),
     ...(openrouter ? liveModels.openrouterFree : []),
     ...(keys.ollama || liveModels.server.ollama ? liveModels.ollama : []),
     ...(keys.hf || liveModels.server.huggingface ? (liveModels.huggingface ?? []) : []),

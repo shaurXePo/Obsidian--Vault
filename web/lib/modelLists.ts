@@ -34,29 +34,55 @@ export const OPENROUTER_FREE_MODELS: ModelOption[] = [
   free(FREE_ROUTER, "Auto: any free model that's up"),
 ];
 
+export const CHINA_GROUP = "Chinese models · OpenRouter (paid)";
+const cn = (id: string, label: string): ModelOption => ({ id, label, group: CHINA_GROUP });
+
+/** Qwen, DeepSeek, Kimi, GLM, Hunyuan, MiniMax and Step (OpenRouter catalogue, Dec 2026). */
+export const OPENROUTER_CHINESE_MODELS: ModelOption[] = [
+  // Qwen (Alibaba)
+  cn("qwen/qwen4-max-20261115", "Qwen 4 Max"),
+  cn("qwen/qwen3.8-max-0902", "Qwen 3.8 Max"),
+  cn("qwen/qwen3.8-max-prime", "Qwen 3.8 Max Prime"),
+  cn("qwen/qwen4-35b-a3b", "Qwen 4 35B A3B"),
+  cn("qwen/qwen3.8-27b", "Qwen 3.8 27B"),
+  // DeepSeek
+  cn("deepseek/deepseek-v4-pro", "DeepSeek V4 Pro"),
+  cn("deepseek/deepseek-v4.1-flash-1214", "DeepSeek V4.1 Flash (Dec)"),
+  cn("deepseek/deepseek-v4-flash", "DeepSeek V4 Flash"),
+  cn("deepseek/deepseek-v3.2", "DeepSeek V3.2"),
+  cn("deepseek/deepseek-r1-0528", "DeepSeek R1"),
+  // Kimi (Moonshot AI)
+  cn("moonshotai/kimi-k3.1-pro", "Kimi K3.1 Pro"),
+  cn("moonshotai/kimi-k3", "Kimi K3"),
+  cn("moonshotai/kimi-k3.2-flash", "Kimi K3.2 Flash"),
+  cn("moonshotai/kimi-k2.7-code", "Kimi K2.7 Code"),
+  cn("moonshotai/kimi-k2.6", "Kimi K2.6"),
+  // GLM (Z.ai / Zhipu)
+  cn("z-ai/glm-5.4", "GLM 5.4"),
+  cn("z-ai/glm-5.3", "GLM 5.3"),
+  cn("z-ai/glm-5.2", "GLM 5.2"),
+  cn("z-ai/glm-5", "GLM 5"),
+  // Hunyuan (Tencent)
+  cn("tencent/hy4", "Tencent Hy4"),
+  cn("tencent/hy4-preview", "Tencent Hy4 Preview"),
+  // MiniMax
+  cn("minimax/minimax-m3", "MiniMax M3"),
+  cn("minimax/minimax-m3.1-flash", "MiniMax M3.1 Flash"),
+  // StepFun
+  cn("stepfun/step-5-preview", "Step 5 Preview"),
+];
+
 export const OPENROUTER_PAID_MODELS: ModelOption[] = [
   paid("openai/gpt-oss-120b", "GPT-OSS 120B"),
   paid("openai/gpt-oss-20b", "GPT-OSS 20B"),
   paid("nvidia/nemotron-3-ultra-550b-a55b", "Nemotron 3 Ultra 550B"),
-  // Chinese frontier models (OpenRouter catalogue, Dec 2026)
-  paid("deepseek/deepseek-v4-pro", "DeepSeek V4 Pro"),
-  paid("deepseek/deepseek-v4.1-flash-1214", "DeepSeek V4.1 Flash (Dec)"),
-  paid("moonshotai/kimi-k3.1-pro", "Kimi K3.1 Pro"),
-  paid("moonshotai/kimi-k3", "Kimi K3"),
-  paid("moonshotai/kimi-k3.2-flash", "Kimi K3.2 Flash"),
-  paid("qwen/qwen4-max-20261115", "Qwen 4 Max"),
-  paid("qwen/qwen3.8-max-prime", "Qwen 3.8 Max Prime"),
-  paid("z-ai/glm-5.4", "GLM 5.4"),
-  paid("z-ai/glm-5.3", "GLM 5.3"),
-  // Strong open-weight models of 10–100B parameters (cheap to run)
-  paid("qwen/qwen4-35b-a3b", "Qwen 4 35B A3B"),
-  paid("qwen/qwen3.8-27b", "Qwen 3.8 27B"),
   paid("meta/muse-glimmer-1.5", "Muse Glimmer 1.5 30B"),
   paid("thinkingmachines/inkling-2-mini", "Inkling 2 Mini 26B"),
   paid("amazon/ergo-1.0", "Amazon Ergo"),
   paid("amazon/nova-2-lite-v1", "Amazon Nova 2 Lite"),
   paid("anthropic/claude-sonnet-5.5", "Claude Sonnet 5.5"),
   paid("anthropic/claude-opus-5.5", "Claude Opus 5.5"),
+  ...OPENROUTER_CHINESE_MODELS,
 ];
 
 export const OPENROUTER_MODELS: ModelOption[] = [...OPENROUTER_FREE_MODELS, ...OPENROUTER_PAID_MODELS];

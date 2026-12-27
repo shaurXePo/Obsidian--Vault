@@ -117,8 +117,19 @@ Long papers are read up to their first 120,000 characters (about 30k tokens). Sc
 | Auto | `openrouter/free` | OpenRouter picks whichever free model is up |
 | **+ every other free model** | live from OpenRouter's catalogue | appears in the picker by itself, refreshed every 6 h |
 
-**Paid on OpenRouter** (needs the visitor's own OpenRouter account): Qwen 4 35B A3B, Qwen 3.8 27B, Muse Glimmer 1.5, Inkling 2 Mini (cheap, 10–100B), GPT-OSS 120B / 20B, Nemotron 3 Ultra,
-DeepSeek V4 Pro / V4.1 Flash, Kimi K3.1 Pro / K3 / K3.2 Flash, Qwen 4 Max, Qwen 3.8 Max Prime, GLM 5.4 / 5.3, Amazon Ergo, Amazon Nova 2 Lite, Claude Sonnet / Opus 5.5.
+**Paid on OpenRouter** (needs the visitor's own OpenRouter account): GPT-OSS 120B / 20B, Nemotron 3 Ultra,
+Muse Glimmer 1.5, Inkling 2 Mini, Amazon Ergo, Amazon Nova 2 Lite, Claude Sonnet / Opus 5.5, and the Chinese families:
+
+| Family | Developer | Models in the picker |
+|---|---|---|
+| Qwen | Alibaba | Qwen 4 Max · Qwen 3.8 Max · 3.8 Max Prime · Qwen 4 35B A3B · Qwen 3.8 27B |
+| DeepSeek | DeepSeek | V4 Pro · V4.1 Flash (Dec) · V4 Flash · V3.2 · R1 |
+| Kimi | Moonshot AI | K3.1 Pro · K3 · K3.2 Flash · K2.7 Code · K2.6 |
+| GLM | Z.ai (Zhipu) | GLM 5.4 · 5.3 · 5.2 · 5 (5.3 also free) |
+| Hunyuan | Tencent | Hy4 · Hy4 Preview |
+| MiniMax | MiniMax | M3 · M3.1 Flash |
+| Step | StepFun | Step 5 Preview |
+
 (OpenRouter withdrew free GPT-OSS 120B and 20B in late 2026; the paid ones still work.)
 
 **🛟 Automatic backup:** if the chosen model is down, rate limited or withdrawn before it starts answering,
