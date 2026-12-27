@@ -44,10 +44,27 @@ interface ConceptEntry {
   name: string;
   kind: ConceptKind;
   path: string;
-  /** Explanation per paper path. */
+  /** General description, from the first paper that gave one. */
+  definition?: string;
+  intuition?: string;
+  formula?: string;
+  example?: string;
+  /** Role per paper path. */
   from: { paper: string; explanation: string; sections: string[] }[];
   related: { label: string; target: string }[];
+  prerequisites: string[];
 }
+
+const KIND_LABEL: Record<ConceptKind, string> = {
+  method: "method",
+  model: "model / architecture",
+  concept: "concept",
+  theorem: "theorem / result",
+  dataset: "dataset",
+  metric: "metric",
+  task: "task",
+  tool: "tool",
+};
 
 /**
  * @param papers uploaded papers, any order
@@ -109,6 +126,7 @@ export function papersToNotes(papers: Paper[], vault: { path: string; aliases: s
         "",
         s.summary,
         "",
+        s.points?.length ? `## Key points\n${s.points.map((x) => `- ${x}`).join("\n")}\n` : "",
         mentioned.length ? `## Ideas in this part\n${[...new Set(mentioned)].map((t) => `- ${link(t)}`).join("\n")}\n` : "",
         [prev, next].filter(Boolean).join(" · "),
         "",
@@ -121,7 +139,15 @@ export function papersToNotes(papers: Paper[], vault: { path: string; aliases: s
       const t = target(c.name)!;
       if (vaultPaths.has(t)) continue;
       const key = t.toLowerCase();
-      const entry = concepts.get(key) ?? { name: c.name, kind: c.kind, path: t, from: [], related: [] };
+      const entry = concepts.get(key) ?? { name: c.name, kind: c.kind, path: t, from: [], related: [], prerequisites: [] };
+      entry.definition ??= c.definition;
+      entry.intuition ??= c.intuition;
+      entry.formula ??= c.formula;
+      entry.example ??= c.example;
+      for (const pre of c.prerequisites ?? []) {
+        const pt = target(pre);
+        if (pt && pt !== t && !entry.prerequisites.includes(pt)) entry.prerequisites.push(pt);
+      }
       entry.from.push({ paper: path, explanation: c.explanation, sections: conceptSections.get(t) ?? [] });
       concepts.set(key, entry);
     }
@@ -142,7 +168,7 @@ export function papersToNotes(papers: Paper[], vault: { path: string; aliases: s
     const connections: string[] = [];
     for (const c of p.concepts) {
       const t = target(c.name)!;
-      const line = `- ${link(t, c.name)} — ${firstSentence(c.explanation)}`;
+      const line = `- ${link(t, c.name)} — ${firstSentence(c.definition || c.explanation)}`;
       if (vaultPaths.has(t)) connections.push(line);
       else byKind.set(c.kind, [...(byKind.get(c.kind) ?? []), line]);
     }
@@ -161,6 +187,20 @@ export function papersToNotes(papers: Paper[], vault: { path: string; aliases: s
       "## Summary",
       p.summary,
       "",
+      p.contributions?.length ? `## Contributions\n${p.contributions.map((x) => `- ${x}`).join("\n")}\n` : "",
+      p.method?.length ? `## Method, step by step\n${p.method.map((x, i) => `${i + 1}. ${x}`).join("\n")}\n` : "",
+      p.equations?.length
+        ? `## Key equations\n${p.equations.map((e) => `**${e.name || "Equation"}**\n$$${e.latex}$$\n${e.meaning}`).join("\n\n")}\n`
+        : "",
+      p.results?.length ? `## Results\n${p.results.map((r) => `- **${r.finding}**${r.detail ? ` — ${r.detail}` : ""}`).join("\n")}\n` : "",
+      p.limitations?.length ? `## Limitations and open questions\n${p.limitations.map((x) => `- ${x}`).join("\n")}\n` : "",
+      p.readingOrder?.length
+        ? `## Reading path\nLearn these in order, foundations first:\n${p.readingOrder
+            .map((n) => target(n))
+            .filter((t): t is string => !!t)
+            .map((t, i) => `${i + 1}. ${link(t)}`)
+            .join("\n")}\n`
+        : "",
       p.sections.length ? `## Structure\n${p.sections.map((s, i) => `${i + 1}. ${link(sectionPaths[i], s.heading)} — ${firstSentence(s.summary)}`).join("\n")}\n` : "",
       byKind.size ? "## Key ideas" : "",
       ...KIND_ORDER.filter((k) => byKind.has(k)).map((k) => `### ${KIND_TITLES[k]}\n${byKind.get(k)!.join("\n")}\n`),
@@ -190,6 +230,13 @@ export function papersToNotes(papers: Paper[], vault: { path: string; aliases: s
     const body = [
       `# ${c.name}`,
       "",
+      `*${KIND_LABEL[c.kind]}*`,
+      "",
+      c.definition ? `## What it is\n${c.definition}\n` : "",
+      c.intuition ? `## Intuition\n${c.intuition}\n` : "",
+      c.formula ? `## Formula\n$$${c.formula}$$\n` : "",
+      c.example ? `## Example\n${c.example}\n` : "",
+      c.prerequisites.length ? `## Learn first\n${c.prerequisites.map((t) => `- ${link(t)}`).join("\n")}\n` : "",
       ...c.from.flatMap((f) => [
         `## In ${link(f.paper)}`,
         f.explanation,

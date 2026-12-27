@@ -113,9 +113,18 @@ export type ConceptKind = "method" | "model" | "concept" | "dataset" | "metric" 
 export interface PaperConcept {
   name: string;
   kind: ConceptKind;
+  /** Its role in this paper. */
   explanation: string;
   /** Title of an existing vault note this concept is, if the model found one. */
   existing: string | null;
+  /** Richer fields (papers mapped since Dec 2026); older papers lack them. */
+  definition?: string;
+  intuition?: string;
+  /** LaTeX, without $ delimiters. */
+  formula?: string;
+  example?: string;
+  /** Concept names (from this paper) to understand first. */
+  prerequisites?: string[];
 }
 
 /** What the model extracts from a paper (validated by lib/ingest.ts). */
@@ -126,11 +135,19 @@ export interface PaperExtract {
   venue: string | null;
   tldr: string;
   summary: string;
-  sections: { heading: string; summary: string; concepts: string[] }[];
+  sections: { heading: string; summary: string; concepts: string[]; points?: string[] }[];
   concepts: PaperConcept[];
   relations: { source: string; target: string; label: string }[];
   references: { title: string; year: number | null; why: string }[];
   questions: string[];
+  /** Richer fields (papers mapped since Dec 2026); older papers lack them. */
+  contributions?: string[];
+  method?: string[];
+  equations?: { name: string; latex: string; meaning: string }[];
+  results?: { finding: string; detail: string }[];
+  limitations?: string[];
+  /** Concept names in the order to learn them, prerequisites first. */
+  readingOrder?: string[];
 }
 
 /** A stored paper: the extract plus where it came from. */
